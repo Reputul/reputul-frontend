@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { buildUrl, API_ENDPOINTS } from '../config/api';
+import { installAuthInterceptors } from '../auth/session'; // ADDED (session refresh)
 
 // Get authentication token from localStorage (matching your existing pattern)
 const getAuthToken = () => {
@@ -20,6 +21,9 @@ api.interceptors.request.use((config) => {
   }
   return config;
 });
+
+// ADDED (session refresh): refresh the access token before it expires and retry once after a 401
+installAuthInterceptors(api);
 
 // Contact API endpoints
 export const contactsApi = {
