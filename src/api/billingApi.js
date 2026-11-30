@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { buildUrl, API_ENDPOINTS } from '../config/api';
+import { installAuthInterceptors } from '../auth/session'; // ADDED (session refresh)
 
 /**
  * Billing API service for handling Stripe integration
@@ -19,6 +20,9 @@ export class BillingApi {
       }
       return config;
     });
+
+    // ADDED (session refresh): refresh the access token before it expires and retry once after a 401
+    installAuthInterceptors(this.api);
 
     // Add response error interceptor
     this.api.interceptors.response.use(

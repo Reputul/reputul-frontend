@@ -7,7 +7,9 @@ export const JWT_CONFIG = {
   REFRESH_BUFFER: 5 * 60 * 1000, // 5 minutes in milliseconds
   
   // Maximum token age (for additional security)
-  MAX_TOKEN_AGE: 24 * 60 * 60 * 1000, // 24 hours in milliseconds
+  // CHANGED (session refresh): was 24 hours, which threw away valid 30-day "Remember me" tokens.
+  // Access tokens now last 15 minutes and are renewed by the refresh cookie; this is only a sanity cap.
+  MAX_TOKEN_AGE: 31 * 24 * 60 * 60 * 1000, // 31 days in milliseconds
 };
 
 // Parse JWT payload safely
