@@ -4,6 +4,9 @@ import { useNavigate } from "react-router-dom";
 import { API_ENDPOINTS, buildUrl } from "../config/api";
 import { useAuth } from "../context/AuthContext";
 import { useBusiness } from "../context/BusinessContext";
+// ADDED (plan limits)
+import { getPlanLimitError, notifyPlanChanged } from "../api/planApi";
+import UpgradePrompt from "../components/plan/UpgradePrompt";
 
 const ReviewRequestsPage = () => {
   const navigate = useNavigate();
@@ -21,6 +24,7 @@ const ReviewRequestsPage = () => {
   const [loading, setLoading] = useState(false);
   const [customersLoading, setCustomersLoading] = useState(true);
   const [error, setError] = useState("");
+  const [planError, setPlanError] = useState(null); // ADDED (plan limits)
   const [success, setSuccess] = useState("");
   const [filterStatus, setFilterStatus] = useState("ALL");
 
@@ -166,6 +170,7 @@ const ReviewRequestsPage = () => {
 
     setLoading(true);
     setError("");
+    setPlanError(null); // ADDED (plan limits)
     setSuccess("");
 
     try {
@@ -257,6 +262,20 @@ const ReviewRequestsPage = () => {
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
+      // ADDED (plan limits): this endpoint answers 200 with status FAILED when it couldn't send.
+      // It used to show "sent" anyway.
+      if (response.data?.status === "FAILED") {
+        const blocked = getPlanLimitError(response.data);
+        if (blocked) {
+          setPlanError(blocked);
+          setShowSendModal(false);
+        } else {
+          setError(response.data.errorMessage || response.data.message || "Failed to send review request");
+        }
+        return;
+      }
+      notifyPlanChanged();
+
       setSuccess(
         `✅ Review request sent to ${
           quickSendData.name
@@ -281,6 +300,13 @@ const ReviewRequestsPage = () => {
       setShowSendModal(false);
     } catch (err) {
       console.error("Error sending quick review request:", err);
+      // ADDED (plan limits)
+      const blocked = getPlanLimitError(err);
+      if (blocked) {
+        setPlanError(blocked);
+        setShowSendModal(false);
+        return;
+      }
       const errorMsg =
         err.response?.data?.message ||
         err.response?.data?.error ||
@@ -299,14 +325,33 @@ const ReviewRequestsPage = () => {
 
     setLoading(true);
     setError("");
+    setPlanError(null); // ADDED (plan limits)
     setSuccess("");
 
     try {
       const results = [];
+      let blocked = null; // ADDED (plan limits)
 
       for (const customerId of selectedCustomers) {
         const result = await handleSendReviewRequest(customerId);
         results.push(result);
+        // ADDED (plan limits): stop at the first plan block - the rest would fail the same way
+        blocked = getPlanLimitError(result);
+        if (blocked) break;
+      }
+
+      // ADDED (plan limits)
+      notifyPlanChanged();
+      if (blocked) {
+        const sent = results.filter((r) => r.status === "SENT").length;
+        setPlanError(blocked);
+        if (sent > 0) {
+          setSuccess(`✅ ${sent} review request${sent === 1 ? "" : "s"} sent before the limit was reached.`);
+        }
+        fetchReviewRequests();
+        fetchStats();
+        setShowSendModal(false);
+        return;
       }
 
       const successCount = results.filter((r) => r.status === "SENT").length;
@@ -326,6 +371,13 @@ const ReviewRequestsPage = () => {
       setSelectedCustomers([]);
       setShowSendModal(false);
     } catch (err) {
+      // ADDED (plan limits)
+      const blocked = getPlanLimitError(err);
+      if (blocked) {
+        setPlanError(blocked);
+        setShowSendModal(false);
+        return;
+      }
       setError(
         `Failed to send ${deliveryMethod.toLowerCase()} review requests`
       );
@@ -450,6 +502,9 @@ const ReviewRequestsPage = () => {
           </p>
         </div>
       </div>
+
+      {/* ADDED (plan limits) */}
+      <UpgradePrompt error={planError} onDismiss={() => setPlanError(null)} className="mb-4" />
 
       {error && (
         <div className="mb-4 p-4 bg-red-100 border border-red-400 text-red-700 rounded">

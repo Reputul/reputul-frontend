@@ -2,6 +2,8 @@ import React, { useEffect, useState, useCallback } from "react";
 import axios from "axios";
 import { useAuth } from "../context/AuthContext";
 import { useNavigate } from "react-router-dom";
+// ADDED (plan limits)
+import { getPlanLimitError, notifyPlanChanged } from "../api/planApi";
 import { buildUrl } from "../config/api";
 
 const CustomerManagementPage = () => {
@@ -269,7 +271,14 @@ const CustomerManagementPage = () => {
           }
         );
 
-        if (response.data.status === "SENT") {
+        // ADDED (plan limits): blocked by the plan -> offer the pricing page
+        const blocked = getPlanLimitError(response.data);
+        if (blocked) {
+          if (window.confirm(`${blocked.message}\n\nSee plans now?`)) {
+            navigate(blocked.upgradeUrl);
+          }
+        } else if (response.data.status === "SENT") {
+          notifyPlanChanged();
           const method = response.data.deliveryMethod || deliveryMethod;
           const recipient =
             response.data.recipient ||
@@ -290,7 +299,15 @@ const CustomerManagementPage = () => {
         setDeliveryMethod("EMAIL");
       } catch (err) {
         console.error("Error sending review request:", err);
-        alert("Failed to send review request");
+        // ADDED (plan limits)
+        const blocked = getPlanLimitError(err);
+        if (blocked) {
+          if (window.confirm(`${blocked.message}\n\nSee plans now?`)) {
+            navigate(blocked.upgradeUrl);
+          }
+        } else {
+          alert("Failed to send review request");
+        }
       } finally {
         setSendingReview(false);
       }

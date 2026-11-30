@@ -3,6 +3,8 @@ import axios from "axios";
 import { useAuth } from "../context/AuthContext";
 import { useBusiness } from "../context/BusinessContext";
 import { useNavigate } from "react-router-dom";
+// ADDED (plan limits)
+import { getPlanLimitError, notifyPlanChanged } from "../api/planApi";
 import { buildUrl, API_ENDPOINTS } from "../config/api";
 import {
   Plus,
@@ -158,7 +160,16 @@ const DashboardPage = () => {
       });
       setShowAddBusiness(false);
       refreshBusinesses();
+      notifyPlanChanged(); // ADDED (plan limits)
     } catch (err) {
+      // ADDED (plan limits): location limit or ended trial -> offer the pricing page
+      const blocked = getPlanLimitError(err);
+      if (blocked) {
+        if (window.confirm(`${blocked.message}\n\nSee plans now?`)) {
+          navigate(blocked.upgradeUrl);
+        }
+        return;
+      }
       alert("Failed to create business");
     }
   };
@@ -187,11 +198,24 @@ const DashboardPage = () => {
   const handleRequestReviews = async (e) => {
     e.preventDefault();
     try {
-      await axios.post(
+      const response = await axios.post(
         buildUrl("/api/v1/review-requests/send-direct"),
         requestReviewsData,
         { headers: { Authorization: `Bearer ${token}` } }
       );
+      // ADDED (plan limits): this endpoint answers 200 + status FAILED when it couldn't send
+      if (response.data?.status === "FAILED") {
+        const blocked = getPlanLimitError(response.data);
+        if (blocked) {
+          if (window.confirm(`${blocked.message}\n\nSee plans now?`)) {
+            navigate(blocked.upgradeUrl);
+          }
+        } else {
+          alert(response.data.errorMessage || response.data.message || "Failed to send");
+        }
+        return;
+      }
+      notifyPlanChanged();
       setRequestReviewsData({
         selectedBusiness: "",
         customerEmail: "",
