@@ -26,7 +26,7 @@ const PricingPage = () => {
       limits: {
         locations: '1 Location',
         sms: '100 SMS / mo',
-        requests: '100 Requests / mo'
+        requests: 'Unlimited email requests' // CHANGED (plan limits): requests aren't capped, only SMS
       },
       features: [
         'Google & Facebook Integration',
@@ -45,7 +45,7 @@ const PricingPage = () => {
       limits: {
         locations: '3 Locations',
         sms: '300 SMS / mo',
-        requests: '500 Requests / mo'
+        requests: 'Unlimited email requests' // CHANGED (plan limits): requests aren't capped, only SMS
       },
       features: [
         'Everything in Solo, plus:',
@@ -64,7 +64,7 @@ const PricingPage = () => {
       limits: {
         locations: '10 Locations',
         sms: '1,000 SMS / mo',
-        requests: '2,000 Requests / mo'
+        requests: 'Unlimited email requests' // CHANGED (plan limits): requests aren't capped, only SMS
       },
       features: [
         'Everything in Pro, plus:',

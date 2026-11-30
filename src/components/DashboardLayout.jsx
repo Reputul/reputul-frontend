@@ -1,5 +1,6 @@
 import React from 'react';
 import Sidebar from './Sidebar';
+import PlanBanner from './plan/PlanBanner'; // ADDED (plan limits)
 
 const DashboardLayout = ({ children }) => {
   return (
@@ -18,6 +19,8 @@ const DashboardLayout = ({ children }) => {
             overscrollBehavior: 'contain'
           }}
         >
+          {/* ADDED (plan limits): trial / expired / payment / SMS usage banner (hidden when nothing to say) */}
+          <PlanBanner />
           {children}
         </div>
       </div>
