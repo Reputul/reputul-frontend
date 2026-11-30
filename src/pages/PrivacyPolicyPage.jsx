@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Shield, Lock, Eye, FileText, ArrowLeft } from 'lucide-react';
+import { Shield, Lock, Eye, FileText, ArrowLeft, Link2, Trash2 } from 'lucide-react';
 
 const PrivacyPolicyPage = () => {
   return (
@@ -23,7 +23,7 @@ const PrivacyPolicyPage = () => {
       <div className="bg-slate-900 text-white py-16">
         <div className="max-w-4xl mx-auto px-4 sm:px-6">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#7d2ae8]/20 text-[#cbb0f5] text-xs font-bold uppercase tracking-wider mb-6">
-            Last Updated: January 13, 2026
+            Last Updated: November 30, 2026
           </div>
           <h1 className="text-4xl md:text-5xl font-bold mb-6">Privacy Policy</h1>
           <p className="text-xl text-slate-300 max-w-2xl leading-relaxed">
@@ -75,6 +75,93 @@ const PrivacyPolicyPage = () => {
             <p>We implement a variety of security measures to maintain the safety of your personal information. Your personal information is contained behind secured networks and is only accessible by a limited number of persons who have special access rights to such systems.</p>
           </Section>
 
+          {/* ADDED (Nov 2026): required for Google Business Profile API access and OAuth verification -
+              discloses exactly what we read from connected platforms, why, and how to remove it */}
+          <Section icon={<Link2 className="text-[#7d2ae8]" />} title="5. Data From Connected Platforms (Google & Facebook)">
+            <p>
+              When you connect a review platform, Reputul accesses only what it needs to show and manage reviews
+              for the businesses you choose.
+            </p>
+
+            <p className="font-bold text-slate-900 mt-4 mb-2">Google Business Profile (Sign in with Google)</p>
+            <ul className="list-disc pl-5 space-y-2 text-slate-600">
+              <li>
+                <span className="font-medium text-slate-900">What we access:</span> the Business Profile accounts and
+                locations you authorize, and for those locations: reviews (star rating, review text, reviewer display
+                name and profile photo, dates) and your replies.
+              </li>
+              <li>
+                <span className="font-medium text-slate-900">How we use it:</span> to show your reviews in your
+                Reputul dashboard, calculate your reputation score, alert you to new reviews, and post replies that
+                you write or approve. We never post a reply without your action.
+              </li>
+              <li>
+                <span className="font-medium text-slate-900">What we don't do:</span> we don't sell this data, use it
+                for advertising, share it with other customers, or post reviews.
+              </li>
+              <li>
+                Reputul's use of information received from Google APIs adheres to the{' '}
+                <a
+                  href="https://developers.google.com/terms/api-services-user-data-policy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#7d2ae8] hover:underline"
+                >
+                  Google API Services User Data Policy
+                </a>.
+              </li>
+            </ul>
+
+            <p className="font-bold text-slate-900 mt-4 mb-2">Google listing connected by search (no sign-in)</p>
+            <p>
+              If you connect your Google listing by searching for it, we store only its Google Place ID. Your Google
+              rating and up to five reviews are fetched live from Google Maps when you view your dashboard, shown
+              with Google attribution, and not stored by Reputul.
+            </p>
+
+            <p className="font-bold text-slate-900 mt-4 mb-2">Facebook</p>
+            <p>
+              For the Facebook Page you connect, we access the Page's name, ID and its ratings and recommendations,
+              and use them the same way as Google reviews above. See our{' '}
+              <Link to="/data-deletion-instructions" className="text-[#7d2ae8] hover:underline">
+                Facebook data deletion instructions
+              </Link>.
+            </p>
+
+            <p className="font-bold text-slate-900 mt-4 mb-2">AI reply suggestions</p>
+            <p>
+              If you ask Reputul to draft a reply, the text of that review is sent to our AI provider (Anthropic) to
+              generate a suggestion. It is used only to produce that draft.
+            </p>
+          </Section>
+
+          {/* ADDED (Nov 2026) */}
+          <Section icon={<Trash2 className="text-red-500" />} title="6. Data Retention, Disconnecting & Deletion">
+            <ul className="list-disc pl-5 space-y-2 text-slate-600">
+              <li>
+                Access tokens for connected platforms are stored on our servers and never sent to your browser.
+              </li>
+              <li>
+                You can disconnect a platform at any time in Settings. Disconnecting deletes the stored access tokens
+                for that platform. You can also revoke Reputul's access to Google at{' '}
+                <a
+                  href="https://myaccount.google.com/permissions"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#7d2ae8] hover:underline"
+                >
+                  myaccount.google.com/permissions
+                </a>.
+              </li>
+              <li>
+                Reviews imported into Reputul are kept while your account is active so you can see your review
+                history. To delete your account and its data, email{' '}
+                <a href="mailto:support@reputul.com" className="text-[#7d2ae8] hover:underline">support@reputul.com</a>;
+                we'll delete it within 30 days.
+              </li>
+            </ul>
+          </Section>
+
           <div className="border-t border-slate-200 pt-8 mt-8">
             <h3 className="text-lg font-bold text-slate-900 mb-2">Contact Us</h3>
             <p className="text-slate-600 mb-4">If you have any questions about this Privacy Policy, please contact us:</p>
@@ -83,7 +170,8 @@ const PrivacyPolicyPage = () => {
             </a>
             <p className="text-slate-500 mt-2 text-sm">
               Reputul LLC<br />
-              [Castle Rock, CO, USA]
+              {/* CHANGED (Nov 2026): was the placeholder "[Castle Rock, CO, USA]" */}
+              Colorado, USA
             </p>
           </div>
 
