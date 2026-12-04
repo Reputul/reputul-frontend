@@ -8,12 +8,23 @@
 // - Pasting a Maps or g.page link is kept as a fallback. It no longer sends facebookPageUrl/yelpPageUrl as
 //   null (that used to wipe the business's Facebook and Yelp links).
 // - "Sign in with Google" stays disabled until Google approves Business Profile API access.
+// CHANGED (Google OAuth): Business Profile API access is approved. "Sign in with Google" now starts the real
+//   OAuth flow (full review sync + replies) when isGoogleOAuthEnabled() - off for everyone until Google
+//   verifies the app, because only Google "test users" can sign in before that.
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { X, ArrowLeft, AlertCircle, CheckCircle, Search, MapPin, Link as LinkIcon } from "lucide-react";
 import axios from "axios";
 import { buildUrl } from "../../config/api";
-import { searchGooglePlaces, connectGooglePlace, googleApiErrorMessage } from "../../api/googleApi";
+import {
+  searchGooglePlaces,
+  connectGooglePlace,
+  googleApiErrorMessage,
+  // ADDED (Google OAuth)
+  isGoogleOAuthEnabled,
+  startGoogleOAuth,
+  OAUTH_RETURN_KEY,
+} from "../../api/googleApi";
 
 const GoogleLogo = ({ className = "w-6 h-6" }) => (
   <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
@@ -43,7 +54,28 @@ const GoogleConnectionModal = ({ isOpen, onClose, business, onSuccess }) => {
   const [savingLink, setSavingLink] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
+  const [startingOAuth, setStartingOAuth] = useState(false); // ADDED (Google OAuth)
+  const oauthEnabled = isGoogleOAuthEnabled(); // ADDED (Google OAuth)
   const searchInputRef = useRef(null);
+
+  // ADDED (Google OAuth): leave for Google's sign-in page; OAuthCallbackPage finishes the connection
+  const handleGoogleSignIn = async () => {
+    if (!business?.id) return;
+    setError(null);
+    setStartingOAuth(true);
+    try {
+      const authUrl = await startGoogleOAuth(business.id);
+      try {
+        sessionStorage.setItem(OAUTH_RETURN_KEY, window.location.pathname);
+      } catch {
+        // ignore: the callback page has a default
+      }
+      window.location.assign(authUrl);
+    } catch (err) {
+      setStartingOAuth(false);
+      setError(googleApiErrorMessage(err, "We couldn't start Google sign-in. Please try again."));
+    }
+  };
 
   const runSearch = useCallback(
     async (q) => {
@@ -325,20 +357,30 @@ const GoogleConnectionModal = ({ isOpen, onClose, business, onSuccess }) => {
               <div className="w-full border-t border-gray-300" />
             </div>
             <div className="relative flex justify-center">
-              <span className="px-4 bg-white text-sm text-gray-500">Coming soon</span>
+              {/* CHANGED (Google OAuth): live when enabled */}
+              <span className="px-4 bg-white text-sm text-gray-500">
+                {oauthEnabled ? "For full review sync" : "Coming soon"}
+              </span>
             </div>
           </div>
 
-          {/* OAuth (disabled until Google approves Business Profile API access) */}
+          {/* CHANGED (Google OAuth): real Google sign-in when enabled; otherwise the disabled teaser as before */}
           <button
-            disabled
-            className="w-full bg-black text-white rounded-full py-3 px-6 flex items-center justify-center gap-3 opacity-40 cursor-not-allowed"
+            type="button"
+            onClick={oauthEnabled ? handleGoogleSignIn : undefined}
+            disabled={!oauthEnabled || startingOAuth || busy}
+            aria-disabled={!oauthEnabled}
+            className={`w-full bg-black text-white rounded-full py-3 px-6 flex items-center justify-center gap-3 transition-opacity ${
+              oauthEnabled ? "hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 disabled:opacity-60" : "opacity-40 cursor-not-allowed"
+            }`}
           >
             <GoogleLogo />
-            Sign in with Google
+            {startingOAuth ? "Opening Google..." : "Sign in with Google"}
           </button>
           <p className="text-xs text-gray-500 text-center mt-2">
-            Full review history and replying to Google reviews from Reputul.
+            {oauthEnabled
+              ? "Imports all your Google reviews and lets you reply to them from Reputul. Use the Google account that manages this listing."
+              : "Full review history and replying to Google reviews from Reputul."}
           </p>
         </div>
       </div>

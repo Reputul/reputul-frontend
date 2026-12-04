@@ -14,6 +14,19 @@ import { buildUrl } from '../config/api';
  * 3. Send to backend for token exchange
  * 4. Redirect back to review platforms page
  */
+// ADDED (Google OAuth): GoogleConnectionModal saves the page it was opened from before leaving for Google
+const consumeReturnPath = () => {
+  try {
+    const path = sessionStorage.getItem('reputul:oauth-return-to');
+    sessionStorage.removeItem('reputul:oauth-return-to');
+    // Only same-app paths, never a full URL
+    if (path && path.startsWith('/') && !path.startsWith('//')) return path;
+  } catch {
+    // ignore
+  }
+  return '/review-platforms';
+};
+
 const OAuthCallbackPage = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -94,9 +107,9 @@ const OAuthCallbackPage = () => {
           setStatus('success');
           setMessage(`${displayName} connected successfully! Redirecting...`);
           
-          // Redirect to review platforms page
+          // CHANGED (Google OAuth): back to the page the user connected from, if we know it
           setTimeout(() => {
-            navigate('/review-platforms', { 
+            navigate(consumeReturnPath(), { 
               state: { 
                 success: `${displayName} connected successfully`,
                 platform: platform 
@@ -126,7 +139,7 @@ const OAuthCallbackPage = () => {
         setMessage(`${displayName} connection failed: ${errorMessage}`);
         
         // Redirect back after showing error
-        setTimeout(() => navigate('/review-platforms'), 4000);
+        setTimeout(() => navigate(consumeReturnPath()), 4000);
       }
     };
 
