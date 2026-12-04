@@ -4,6 +4,7 @@ import PlatformIcon from './PlatformIcon';
 import axios from 'axios';
 import { buildUrl, API_ENDPOINTS } from '../config/api';
 import { useAuth } from '../context/AuthContext';
+import ReviewerAvatar from "./ReviewerAvatar"; // ADDED (reviewer photos)
 
 const ReviewManageModal = ({ review, isOpen, onClose, businessName, business }) => {
   const { token } = useAuth();
@@ -370,11 +371,8 @@ const ReviewManageModal = ({ review, isOpen, onClose, businessName, business }) 
         <div className="px-8 py-6">
           {/* Reviewer Info */}
           <div className="flex items-start space-x-4 mb-6">
-            <div className={`w-16 h-16 ${platformInfo.bg} rounded-full flex items-center justify-center flex-shrink-0 shadow-lg`}>
-              <span className="text-white font-bold text-2xl">
-                {review.customerName?.charAt(0)?.toUpperCase() || 'A'}
-              </span>
-            </div>
+            {/* CHANGED (reviewer photos): photo when available, else the first letter */}
+            <ReviewerAvatar review={review} className={`w-16 h-16 ${platformInfo.bg} rounded-full flex items-center justify-center flex-shrink-0 shadow-lg`} textClassName="text-white font-bold text-2xl" />
 
             <div className="flex-1">
               <div className="flex items-center justify-between mb-2">

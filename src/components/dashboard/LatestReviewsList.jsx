@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import PlatformIcon from '../PlatformIcon';
 import ReviewManageModal from '../ReviewManageModal';
+import ReviewerAvatar from "../ReviewerAvatar"; // ADDED (reviewer photos)
 
 const LatestReviewsList = ({ reviews, loading, businessId, businessName, business }) => {
   const [selectedReview, setSelectedReview] = useState(null);
@@ -178,11 +179,8 @@ const LatestReviewsList = ({ reviews, loading, businessId, businessName, busines
                     <div className="flex items-start justify-between mb-4">
                       <div className="flex items-start space-x-3 flex-1 min-w-0">
                         {/* Avatar */}
-                        <div className={`w-12 h-12 ${platformInfo.bg} rounded-full flex items-center justify-center flex-shrink-0 shadow-md`}>
-                          <span className="text-white font-bold text-lg">
-                            {review.customerName?.charAt(0)?.toUpperCase() || 'A'}
-                          </span>
-                        </div>
+                        {/* CHANGED (reviewer photos): photo when available, else the first letter */}
+                        <ReviewerAvatar review={review} className={`w-12 h-12 ${platformInfo.bg} rounded-full flex items-center justify-center flex-shrink-0 shadow-md`} textClassName="text-white font-bold text-lg" />
 
                         {/* Name + Date */}
                         <div className="flex-1 min-w-0">
