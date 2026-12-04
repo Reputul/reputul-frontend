@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { billingApi, handleBillingError } from '../api/billingApi';
+import DeleteAccountSection from '../components/account/DeleteAccountSection'; // ADDED (account deletion)
 
 const AccountBillingPage = () => {
   const { token } = useAuth();
@@ -435,6 +436,11 @@ const AccountBillingPage = () => {
             </div>
           </div>
         )}
+
+        {/* ADDED (account deletion): close the account from here (linked from the data deletion page) */}
+        <div className="mb-8">
+          <DeleteAccountSection />
+        </div>
 
         {/* Help Section */}
         <div className="bg-white/10 backdrop-blur-xl rounded-3xl p-8 border border-white/20">

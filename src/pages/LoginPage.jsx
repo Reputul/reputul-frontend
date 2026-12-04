@@ -36,6 +36,10 @@ const LoginPage = () => {
       // Clear state so message doesn't persist on refresh
       window.history.replaceState({}, document.title);
     }
+    // ADDED (account deletion): confirmation after "Delete account"
+    if (new URLSearchParams(location.search).get('accountDeleted') === '1') {
+      setSuccessMessage('Your account was deleted.');
+    }
   }, [location]);
 
   // Redirect if already logged in
