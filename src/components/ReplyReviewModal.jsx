@@ -24,12 +24,18 @@ const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
     review.source?.toLowerCase()
   );
 
+  // ADDED (Facebook reviews): Facebook reviews synced with the story id can be answered from Reputul as the Page.
+  // Older ones (synced before the reconnect) still send the owner to Facebook.
+  const isFacebookDirect = isFacebookReview && review.canReplyOnPlatform === true;
+  const platformLabel = isGoogleReview ? 'Google' : isFacebookDirect ? 'Facebook' : null;
+
   // Get Facebook info for external redirect
   const getFacebookInfo = () => {
     return {
       name: 'Facebook',
       url: review.sourceReviewUrl || `https://facebook.com/${business.facebookPageId || ''}/reviews`,
-      message: 'For Facebook reviews, reply directly on Facebook where your customers can see your response.',
+      // CHANGED (Facebook reviews): replying from Reputul works once Facebook is reconnected
+      message: 'Reconnect Facebook in Settings to reply from Reputul, or reply directly on Facebook.',
     };
   };
 
@@ -61,7 +67,8 @@ const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
 
       // Check if it was posted to the platform
       if (response.data.postedToPlatform) {
-        alert('✅ Reply posted to Google successfully!');
+        // CHANGED (Facebook reviews): name the platform the reply went to
+        alert(`✅ Reply posted to ${platformLabel || 'the review site'} successfully!`);
       } else {
         alert('✅ Reply saved locally!');
       }
@@ -163,7 +170,8 @@ const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
             </div>
 
             {/* Facebook Review - Go to Site */}
-            {isFacebookReview ? (
+            {/* CHANGED (Facebook reviews): only when we can't reply from Reputul */}
+            {isFacebookReview && !isFacebookDirect ? (
               <div>
                 {/* Info Message */}
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
@@ -281,6 +289,15 @@ const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
                       on your Google Business Profile where customers can see it.
                     </p>
                   </div>
+                ) : isFacebookDirect ? (
+                  /* ADDED (Facebook reviews) */
+                  <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6">
+                    <p className="text-sm text-green-900">
+                      <strong>✓ This will post directly to Facebook:</strong> Your reply appears under the
+                      recommendation, posted as your Page.
+                      {review.platformResponse ? ' It replaces your current reply.' : ''}
+                    </p>
+                  </div>
                 ) : (
                   <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6">
                     <p className="text-sm text-yellow-900">
@@ -311,7 +328,7 @@ const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
                     ) : (
                       <>
                         <Send size={20} />
-                        {isGoogleReview ? 'Post to Google' : 'Post Reply'}
+                        {platformLabel ? `Post to ${platformLabel}` : 'Post Reply'}
                       </>
                     )}
                   </button>
