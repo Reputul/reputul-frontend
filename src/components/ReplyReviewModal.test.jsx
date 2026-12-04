@@ -62,4 +62,38 @@ describe("ReplyReviewModal", () => {
     );
     expect(screen.getByRole("button", { name: /post to google/i })).toBeInTheDocument();
   });
+
+  // ADDED (Facebook replies)
+  it("offers to post as a new reply when the current Facebook reply was written on Facebook", async () => {
+    axios.post
+      .mockRejectedValueOnce({ response: { status: 409, data: { code: "REPLY_NOT_EDITABLE", error: "written on Facebook" } } })
+      .mockResolvedValueOnce({ data: { success: true, postedToPlatform: true } });
+    const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
+    const onReplySuccess = vi.fn();
+
+    render(
+      <ReplyReviewModal
+        review={{ ...base, source: "facebook", canReplyOnPlatform: true, platformResponse: "Thanks for the review!" }}
+        business={business}
+        onClose={vi.fn()}
+        onReplySuccess={onReplySuccess}
+      />
+    );
+
+    await userEvent.type(screen.getByPlaceholderText(/write your reply/i), "Thanks again!");
+    await userEvent.click(screen.getByRole("button", { name: /post to facebook/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/written on facebook/i);
+    expect(alertSpy).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: /post as a new reply/i }));
+
+    await waitFor(() => expect(onReplySuccess).toHaveBeenCalled());
+    expect(axios.post).toHaveBeenLastCalledWith(
+      expect.stringContaining("/api/v1/reviews/9/reply"),
+      { responseText: "Thanks again!", asNewReply: true },
+      expect.anything()
+    );
+    alertSpy.mockRestore();
+  });
 });
