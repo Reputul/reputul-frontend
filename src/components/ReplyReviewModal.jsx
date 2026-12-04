@@ -11,10 +11,19 @@ import ReviewerAvatar from "./ReviewerAvatar"; // ADDED (reviewer photos)
  * - Facebook reviews: Direct user to Facebook (API doesn't support replies)
  * - Reputul reviews: Post directly to database
  */
+// ADDED (Facebook replies): the review's Facebook link, only if it really is an https Facebook URL
+export const facebookReviewLink = (review) => {
+  const url = review?.sourceReviewUrl;
+  if (typeof url !== 'string') return null;
+  return /^https:\/\/(www\.|m\.)?facebook\.com\//.test(url) ? url : null;
+};
+
 const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
   const { token } = useAuth();
   const [replyText, setReplyText] = useState('');
   const [sending, setSending] = useState(false);
+  // ADDED (Facebook replies): the Page's current reply was written on Facebook, which Reputul isn't allowed to edit
+  const [notEditable, setNotEditable] = useState(false);
 
   // Check if this is Facebook (requires external reply)
   const isFacebookReview = review.source?.toLowerCase() === 'facebook';
@@ -33,7 +42,10 @@ const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
   const getFacebookInfo = () => {
     return {
       name: 'Facebook',
-      url: review.sourceReviewUrl || `https://facebook.com/${business.facebookPageId || ''}/reviews`,
+      // CHANGED (Facebook replies): the review's own Facebook link (opens that recommendation with the Page's reply
+      // under it, ready to edit); otherwise the Page's reviews; otherwise Facebook itself
+      url: facebookReviewLink(review) ||
+        (business?.facebookPageId ? `https://www.facebook.com/${business.facebookPageId}/reviews` : 'https://www.facebook.com/'),
       // CHANGED (Facebook reviews): replying from Reputul works once Facebook is reconnected
       message: 'Reconnect Facebook in Settings to reply from Reputul, or reply directly on Facebook.',
     };
@@ -50,7 +62,8 @@ const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
   ];
 
   // Handle send reply (for Google and internal reviews)
-  const handleSendReply = async () => {
+  // CHANGED (Facebook replies): asNewReply posts a fresh Facebook comment instead of editing the current reply
+  const handleSendReply = async (asNewReply = false) => {
     if (!replyText.trim()) {
       alert('Please enter a reply message');
       return;
@@ -61,7 +74,7 @@ const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
     try {
       const response = await axios.post(
         buildUrl(`/api/v1/reviews/${review.id}/reply`),
-        { responseText: replyText },
+        asNewReply ? { responseText: replyText, asNewReply: true } : { responseText: replyText },
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
@@ -77,6 +90,12 @@ const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
 
     } catch (error) {
       console.error('Error posting reply:', error);
+
+      // ADDED (Facebook replies): offer to post as a new reply instead of a dead-end error
+      if (error.response?.data?.code === 'REPLY_NOT_EDITABLE') {
+        setNotEditable(true);
+        return;
+      }
       
       // Show more specific error message
       const errorMsg = error.response?.data?.error || 'Failed to post reply. Please try again.';
@@ -86,10 +105,7 @@ const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
     }
   };
 
-  // Handle go to Facebook
-  const handleGoToFacebook = () => {
-    window.open(facebookInfo.url, '_blank', 'noopener,noreferrer');
-  };
+  // CHANGED (Facebook replies): "Go to Facebook" / "Edit on Facebook" are now real links (see facebookInfo.url)
 
   // Render stars
   const renderStars = (rating) => {
@@ -215,13 +231,15 @@ const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
                   >
                     Close
                   </button>
-                  <button
-                    onClick={handleGoToFacebook}
+                  <a
+                    href={facebookInfo.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
                   >
-                    <ExternalLink size={20} />
+                    <ExternalLink size={20} aria-hidden="true" />
                     Go to Facebook
-                  </button>
+                  </a>
                 </div>
               </div>
             ) : (
@@ -307,6 +325,35 @@ const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
                   </div>
                 )}
 
+                {/* ADDED (Facebook replies): current reply was written on Facebook and can't be edited from Reputul */}
+                {notEditable && (
+                  <div role="alert" className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-6">
+                    <p className="text-sm text-amber-900 mb-3">
+                      <strong>Your current reply was written on Facebook,</strong> so Facebook only lets you change it
+                      there. You can post this as a new reply instead; it will appear below your current one.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleSendReply(true)}
+                        disabled={sending}
+                        className="px-3 py-1.5 bg-amber-600 text-white text-sm rounded-lg font-medium hover:bg-amber-700 disabled:bg-gray-400"
+                      >
+                        Post as a new reply
+                      </button>
+                      <a
+                        href={facebookInfo.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3 py-1.5 border border-amber-300 text-amber-900 text-sm rounded-lg font-medium hover:bg-amber-100 flex items-center gap-1"
+                      >
+                        <ExternalLink size={16} aria-hidden="true" />
+                        Edit on Facebook
+                      </a>
+                    </div>
+                  </div>
+                )}
+
                 {/* Actions */}
                 <div className="flex gap-3">
                   <button
@@ -316,7 +363,7 @@ const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
                     Cancel
                   </button>
                   <button
-                    onClick={handleSendReply}
+                    onClick={() => handleSendReply(false)}
                     disabled={sending || !replyText.trim()}
                     className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
                   >
