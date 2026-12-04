@@ -474,6 +474,10 @@ const ReviewsManagementPage = () => {
           setSelectedReview(null);
         }}
         businessName={selectedBusiness?.name}
+        // ADDED (post replies from Reputul): show the new reply in the list right away
+        onReplyPosted={(reviewId, text) =>
+          setReviews((prev) => prev.map((r) => (r.id === reviewId ? { ...r, platformResponse: text } : r)))
+        }
       />
     </div>
   );
