@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
@@ -34,6 +34,9 @@ const OAuthCallbackPage = () => {
   const [status, setStatus] = useState('processing');
   const [message, setMessage] = useState('');
   const [platformName, setPlatformName] = useState('Platform');
+  // ADDED (fix): an OAuth code can be exchanged only once. The effect below re-runs when `token` changes
+  // (the session refresh on page load swaps it), which sent the same code to the backend twice.
+  const sentStateRef = useRef(null);
 
   useEffect(() => {
     const handleCallback = async () => {
@@ -84,6 +87,15 @@ const OAuthCallbackPage = () => {
         setTimeout(() => navigate('/review-platforms'), 3000);
         return;
       }
+
+      // ADDED (fix): wait for the session (the effect re-runs when the token arrives), then send each code once
+      if (!token) {
+        return;
+      }
+      if (sentStateRef.current === state) {
+        return;
+      }
+      sentStateRef.current = state;
 
       try {
         setMessage(`Connecting to ${displayName}...`);
