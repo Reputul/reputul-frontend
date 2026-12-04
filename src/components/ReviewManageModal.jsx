@@ -1,12 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { X, Sparkles, Copy, Check, Loader2, MessageSquare } from 'lucide-react';
+import { X, Sparkles, Copy, Check, Loader2, MessageSquare, ExternalLink } from 'lucide-react';
 import PlatformIcon from './PlatformIcon';
 import axios from 'axios';
 import { buildUrl, API_ENDPOINTS } from '../config/api';
 import { useAuth } from '../context/AuthContext';
 import ReviewerAvatar from "./ReviewerAvatar"; // ADDED (reviewer photos)
 
-const ReviewManageModal = ({ review, isOpen, onClose, businessName, business }) => {
+// ADDED (post replies from Reputul): the review's Facebook link, only if it really is an https Facebook URL
+export const safeFacebookUrl = (url) =>
+  typeof url === 'string' && /^https:\/\/(www\.|m\.)?facebook\.com\//.test(url) ? url : null;
+
+// CHANGED (post replies from Reputul): optional onReplyPosted(reviewId, text) lets the page update its list
+const ReviewManageModal = ({ review, isOpen, onClose, businessName, business, onReplyPosted }) => {
   const { token } = useAuth();
   
   const [savedReplies, setSavedReplies] = useState({});
@@ -21,6 +26,12 @@ const ReviewManageModal = ({ review, isOpen, onClose, businessName, business }) 
   const [showManualReply, setShowManualReply] = useState(false);
   const [manualReply, setManualReply] = useState('');
   const [isSubmittingManual, setIsSubmittingManual] = useState(false);
+
+  // ADDED (post replies from Reputul)
+  const [postedMessage, setPostedMessage] = useState('Reply copied!');
+  const [currentReply, setCurrentReply] = useState(null); // reply now live on the platform
+  const [notEditableText, setNotEditableText] = useState(null); // Facebook reply written on Facebook
+  const [isPosting, setIsPosting] = useState(false);
 
   useEffect(() => {
     if (isOpen && review?.id) {
@@ -48,6 +59,15 @@ const ReviewManageModal = ({ review, isOpen, onClose, businessName, business }) 
       setManualReply('');
     }
   }, [isOpen, review?.id, savedReplies]);
+
+  // ADDED (post replies from Reputul): reset only when a different review opens (not when an AI draft is saved)
+  useEffect(() => {
+    if (isOpen && review?.id) {
+      setCurrentReply(review.platformResponse || null);
+      setNotEditableText(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, review?.id]);
 
   const generatePlatformUrl = (source) => {
     const businessData = business || review?.business;
@@ -251,24 +271,65 @@ const ReviewManageModal = ({ review, isOpen, onClose, businessName, business }) 
     }
   };
 
+  // ADDED (post replies from Reputul): Google reviews and synced Facebook reviews are answered from Reputul
+  // through POST /api/v1/reviews/{id}/reply. Anything else keeps the old behaviour: copy + open the site.
+  const canPostOnPlatform = review?.canReplyOnPlatform === true;
+
+  // Posts the reply via the API. Returns true when the platform accepted it.
+  const postToPlatform = async (text, { asNewReply = false } = {}) => {
+    setIsPosting(true);
+    setError('');
+    try {
+      const response = await axios.post(
+        buildUrl(`/api/v1/reviews/${review.id}/reply`),
+        asNewReply ? { responseText: text, asNewReply: true } : { responseText: text },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (!response.data?.postedToPlatform) {
+        setError('The reply was saved but not posted. Please try again.');
+        return false;
+      }
+      setNotEditableText(null);
+      setCurrentReply(text);
+      setPostedMessage(`Posted to ${getPlatformInfo(review.source).name}!`);
+      setIsPosted(true);
+      setTimeout(() => setIsPosted(false), 3000);
+      if (onReplyPosted) onReplyPosted(review.id, text);
+      return true;
+    } catch (err) {
+      const data = err.response?.data;
+      if (data?.code === 'REPLY_NOT_EDITABLE') {
+        // The Page's reply was written on Facebook; offer a new reply or editing it there
+        setNotEditableText(text);
+        return false;
+      }
+      setError(data?.error || 'Failed to post reply. Please try again.');
+      return false;
+    } finally {
+      setIsPosting(false);
+    }
+  };
+
+  // Old behaviour, for reviews Reputul can't answer directly
+  const copyAndOpenPlatform = async (text) => {
+    await navigator.clipboard.writeText(text);
+    const currentPlatformInfo = getPlatformInfo(review.source);
+    if (currentPlatformInfo.url) {
+      window.open(currentPlatformInfo.url, '_blank', 'noopener,noreferrer');
+    }
+    setPostedMessage('Reply copied!');
+    setIsPosted(true);
+    setTimeout(() => setIsPosted(false), 3000);
+  };
+
+  // CHANGED (post replies from Reputul): posts through Reputul when the review allows it
   const handlePostReply = async () => {
     try {
-      await navigator.clipboard.writeText(editedReply);
-      
-      const currentPlatformInfo = getPlatformInfo(review.source);
-      
-      if (currentPlatformInfo.url) {
-        window.open(currentPlatformInfo.url, '_blank', 'noopener,noreferrer');
+      if (canPostOnPlatform) {
+        await postToPlatform(editedReply);
       } else {
-        console.log('No platform URL available for this review');
+        await copyAndOpenPlatform(editedReply);
       }
-      
-      setIsPosted(true);
-      
-      setTimeout(() => {
-        setIsPosted(false);
-      }, 3000);
-      
     } catch (err) {
       console.error('Failed to post reply:', err);
       setError('Failed to copy reply. Please try again.');
@@ -297,19 +358,19 @@ const ReviewManageModal = ({ review, isOpen, onClose, businessName, business }) 
     setError('');
     
     try {
-      // Copy reply to clipboard
-      await navigator.clipboard.writeText(manualReply);
-      
-      // Open platform URL
-      const currentPlatformInfo = getPlatformInfo(review.source);
-      if (currentPlatformInfo.url) {
-        window.open(currentPlatformInfo.url, '_blank', 'noopener,noreferrer');
+      // CHANGED (post replies from Reputul): post through Reputul when the review allows it
+      if (canPostOnPlatform) {
+        const ok = await postToPlatform(manualReply);
+        if (ok) {
+          setShowManualReply(false);
+          setManualReply('');
+        }
+        return;
       }
-      
-      // Show success
-      setIsPosted(true);
+
+      // Copy reply to clipboard and open the platform
+      await copyAndOpenPlatform(manualReply);
       setTimeout(() => {
-        setIsPosted(false);
         setShowManualReply(false);
         setManualReply('');
       }, 2000);
@@ -416,6 +477,50 @@ const ReviewManageModal = ({ review, isOpen, onClose, businessName, business }) 
             </div>
           )}
 
+          {/* ADDED (post replies from Reputul): the reply that's live on the platform */}
+          {currentReply && (
+            <div className="mb-6 p-4 bg-blue-50 rounded-xl border border-blue-200">
+              <p className="text-sm font-semibold text-blue-900 mb-1">Your reply on {platformInfo.name}</p>
+              <p className="text-sm text-blue-800 whitespace-pre-wrap">{currentReply}</p>
+            </div>
+          )}
+
+          {/* ADDED (post replies from Reputul): Facebook won't let Reputul edit a reply written on Facebook */}
+          {notEditableText && (
+            <div role="alert" className="mb-6 p-4 bg-amber-50 rounded-xl border border-amber-200">
+              <p className="text-sm text-amber-900 mb-3">
+                <strong>Your current reply was written on Facebook,</strong> so Facebook only lets you change it there.
+                You can post this as a new reply instead; it will appear below your current one.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (await postToPlatform(notEditableText, { asNewReply: true })) {
+                      setShowManualReply(false);
+                      setManualReply('');
+                    }
+                  }}
+                  disabled={isPosting}
+                  className="px-3 py-1.5 bg-amber-600 text-white text-sm rounded-lg font-medium hover:bg-amber-700 disabled:bg-gray-400"
+                >
+                  {isPosting ? 'Posting...' : 'Post as a new reply'}
+                </button>
+                {safeFacebookUrl(review.sourceReviewUrl) && (
+                  <a
+                    href={safeFacebookUrl(review.sourceReviewUrl)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 border border-amber-300 text-amber-900 text-sm rounded-lg font-medium hover:bg-amber-100 inline-flex items-center gap-1"
+                  >
+                    <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                    Edit on Facebook
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* AI Reply Section */}
           <div className="mb-6">
             {!aiReply ? (
@@ -450,7 +555,7 @@ const ReviewManageModal = ({ review, isOpen, onClose, businessName, business }) 
                   {isPosted && (
                     <div className="absolute top-2 right-2 bg-green-500 text-white px-3 py-1 rounded-full text-sm font-medium flex items-center gap-1 animate-in fade-in slide-in-from-top-2">
                       <Check className="w-4 h-4" />
-                      Reply copied!
+                      {postedMessage}
                     </div>
                   )}
                 </div>
@@ -493,10 +598,11 @@ const ReviewManageModal = ({ review, isOpen, onClose, businessName, business }) 
 
                     <button
                       onClick={handlePostReply}
-                      disabled={!editedReply.trim()}
+                      disabled={!editedReply.trim() || isPosting}
                       className="inline-flex items-center space-x-2 px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-semibold hover:from-purple-700 hover:to-pink-700 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
                     >
-                      <span>Post reply</span>
+                      {/* CHANGED (post replies from Reputul): say where it goes */}
+                      <span>{isPosting ? 'Posting...' : canPostOnPlatform ? `Post to ${platformInfo.name}` : 'Post reply'}</span>
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
                       </svg>
@@ -552,7 +658,7 @@ const ReviewManageModal = ({ review, isOpen, onClose, businessName, business }) 
                     ) : (
                       <>
                         <MessageSquare className="w-4 h-4" />
-                        <span>Submit Reply</span>
+                        <span>{canPostOnPlatform ? `Post to ${platformInfo.name}` : 'Submit Reply'}</span>
                       </>
                     )}
                   </button>
