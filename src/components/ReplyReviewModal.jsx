@@ -11,6 +11,13 @@ import ReviewerAvatar from "./ReviewerAvatar"; // ADDED (reviewer photos)
  * - Facebook reviews: Direct user to Facebook (API doesn't support replies)
  * - Reputul reviews: Post directly to database
  */
+// ADDED (Facebook replies): the review's Facebook link, only if it really is an https Facebook URL
+export const facebookReviewLink = (review) => {
+  const url = review?.sourceReviewUrl;
+  if (typeof url !== 'string') return null;
+  return /^https:\/\/(www\.|m\.)?facebook\.com\//.test(url) ? url : null;
+};
+
 const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
   const { token } = useAuth();
   const [replyText, setReplyText] = useState('');
@@ -35,7 +42,10 @@ const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
   const getFacebookInfo = () => {
     return {
       name: 'Facebook',
-      url: review.sourceReviewUrl || `https://facebook.com/${business.facebookPageId || ''}/reviews`,
+      // CHANGED (Facebook replies): the review's own Facebook link (opens that recommendation with the Page's reply
+      // under it, ready to edit); otherwise the Page's reviews; otherwise Facebook itself
+      url: facebookReviewLink(review) ||
+        (business?.facebookPageId ? `https://www.facebook.com/${business.facebookPageId}/reviews` : 'https://www.facebook.com/'),
       // CHANGED (Facebook reviews): replying from Reputul works once Facebook is reconnected
       message: 'Reconnect Facebook in Settings to reply from Reputul, or reply directly on Facebook.',
     };
@@ -95,10 +105,7 @@ const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
     }
   };
 
-  // Handle go to Facebook
-  const handleGoToFacebook = () => {
-    window.open(facebookInfo.url, '_blank', 'noopener,noreferrer');
-  };
+  // CHANGED (Facebook replies): "Go to Facebook" / "Edit on Facebook" are now real links (see facebookInfo.url)
 
   // Render stars
   const renderStars = (rating) => {
@@ -224,13 +231,15 @@ const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
                   >
                     Close
                   </button>
-                  <button
-                    onClick={handleGoToFacebook}
+                  <a
+                    href={facebookInfo.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
                   >
-                    <ExternalLink size={20} />
+                    <ExternalLink size={20} aria-hidden="true" />
                     Go to Facebook
-                  </button>
+                  </a>
                 </div>
               </div>
             ) : (
@@ -332,14 +341,15 @@ const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
                       >
                         Post as a new reply
                       </button>
-                      <button
-                        type="button"
-                        onClick={handleGoToFacebook}
+                      <a
+                        href={facebookInfo.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
                         className="px-3 py-1.5 border border-amber-300 text-amber-900 text-sm rounded-lg font-medium hover:bg-amber-100 flex items-center gap-1"
                       >
-                        <ExternalLink size={16} />
+                        <ExternalLink size={16} aria-hidden="true" />
                         Edit on Facebook
-                      </button>
+                      </a>
                     </div>
                   </div>
                 )}

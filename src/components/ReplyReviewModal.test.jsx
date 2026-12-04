@@ -4,7 +4,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import axios from "axios";
-import ReplyReviewModal from "./ReplyReviewModal";
+import ReplyReviewModal, { facebookReviewLink } from "./ReplyReviewModal";
 
 vi.mock("axios");
 vi.mock("../context/AuthContext", () => ({ useAuth: () => ({ token: "t" }) }));
@@ -47,7 +47,8 @@ describe("ReplyReviewModal", () => {
     render(
       <ReplyReviewModal review={{ ...base, source: "facebook" }} business={business} onClose={vi.fn()} onReplySuccess={vi.fn()} />
     );
-    expect(screen.getByRole("button", { name: /go to facebook/i })).toBeInTheDocument();
+    // CHANGED (Facebook replies): a real link; no review URL and no Page id -> Facebook itself, never a broken URL
+    expect(screen.getByRole("link", { name: /go to facebook/i })).toHaveAttribute("href", "https://www.facebook.com/");
     expect(screen.getByText(/reconnect facebook in settings/i)).toBeInTheDocument();
   });
 
@@ -73,7 +74,8 @@ describe("ReplyReviewModal", () => {
 
     render(
       <ReplyReviewModal
-        review={{ ...base, source: "facebook", canReplyOnPlatform: true, platformResponse: "Thanks for the review!" }}
+        review={{ ...base, source: "facebook", canReplyOnPlatform: true, platformResponse: "Thanks for the review!",
+          sourceReviewUrl: "https://www.facebook.com/351749837450359" }}
         business={business}
         onClose={vi.fn()}
         onReplySuccess={onReplySuccess}
@@ -85,6 +87,11 @@ describe("ReplyReviewModal", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/written on facebook/i);
     expect(alertSpy).not.toHaveBeenCalled();
+    // "Edit on Facebook" links straight to this review on Facebook
+    const editLink = screen.getByRole("link", { name: /edit on facebook/i });
+    expect(editLink).toHaveAttribute("href", "https://www.facebook.com/351749837450359");
+    expect(editLink).toHaveAttribute("target", "_blank");
+    expect(editLink).toHaveAttribute("rel", expect.stringContaining("noopener"));
 
     await userEvent.click(screen.getByRole("button", { name: /post as a new reply/i }));
 
@@ -95,5 +102,12 @@ describe("ReplyReviewModal", () => {
       expect.anything()
     );
     alertSpy.mockRestore();
+  });
+
+  it("only links to real https Facebook URLs", () => {
+    expect(facebookReviewLink({ sourceReviewUrl: "https://www.facebook.com/123" })).toBe("https://www.facebook.com/123");
+    expect(facebookReviewLink({ sourceReviewUrl: "javascript:alert(1)" })).toBeNull();
+    expect(facebookReviewLink({ sourceReviewUrl: "https://evil.example/facebook.com/1" })).toBeNull();
+    expect(facebookReviewLink({})).toBeNull();
   });
 });
