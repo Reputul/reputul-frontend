@@ -1,3 +1,4 @@
+import DeleteAccountSection from '../components/account/DeleteAccountSection'; // ADDED (account deletion)
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
@@ -152,31 +153,6 @@ const ProfilePage = () => {
     } catch (err) {
       console.error('Error exporting data:', err);
       alert('Failed to export data');
-    }
-  };
-
-  const handleDeleteAccount = async () => {
-    if (!window.confirm('Are you sure you want to delete your account? This action cannot be undone.')) {
-      return;
-    }
-
-    const confirmText = prompt('Type "DELETE" to confirm account deletion:');
-    if (confirmText !== 'DELETE') {
-      alert('Account deletion cancelled');
-      return;
-    }
-
-    try {
-      await axios.delete(buildUrl(API_ENDPOINTS.USERS.PROFILE), {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      
-      alert('Account deleted successfully');
-      // Redirect to login or logout
-      window.location.href = '/login';
-    } catch (err) {
-      console.error('Error deleting account:', err);
-      alert('Failed to delete account');
     }
   };
 
@@ -727,32 +703,8 @@ const ProfilePage = () => {
                     </div>
                   </div>
 
-                  <div className="p-6 border-2 border-red-200 rounded-2xl bg-gradient-to-r from-red-50 to-red-100">
-                    <div className="flex items-start space-x-4">
-                      <div className="bg-red-600 rounded-xl p-3">
-                        <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.464 0L4.35 16.5c-.77.833.192 2.5 1.732 2.5z" />
-                        </svg>
-                      </div>
-                      <div className="flex-1">
-                        <h4 className="font-bold text-red-900 text-lg mb-2">Delete Account</h4>
-                        <p className="text-red-700 mb-4">
-                          Permanently delete your account and all associated data including businesses, reviews, and analytics. <strong>This action cannot be undone.</strong>
-                        </p>
-                        <div className="bg-red-100 rounded-xl p-4 mb-4 border border-red-200">
-                          <p className="text-red-800 text-sm font-medium">
-                            ⚠️ Warning: This will permanently remove all your data from our servers. Make sure to export your data first if you need it.
-                          </p>
-                        </div>
-                        <button 
-                          onClick={handleDeleteAccount}
-                          className="bg-red-600 text-white px-6 py-3 rounded-xl font-bold hover:bg-red-700 transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl"
-                        >
-                          Delete Account Permanently
-                        </button>
-                      </div>
-                    </div>
-                  </div>
+                  {/* CHANGED (account deletion): the old button called an endpoint that didn't exist */}
+                  <DeleteAccountSection />
                 </div>
               </div>
             </div>

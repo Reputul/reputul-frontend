@@ -39,8 +39,9 @@ const DataDeletionInstructionsPage = () => {
                 </p>
                 <ol className="space-y-2 text-gray-700 mb-4">
                   <li>Log in to your Reputul account at <a href="https://app.reputul.com" className="text-blue-600 hover:text-blue-700 font-medium">app.reputul.com</a></li>
-                  <li>Navigate to <strong>Settings → Review Platforms</strong></li>
-                  <li>Find Facebook in your connected platforms</li>
+                  {/* CHANGED (account deletion): steps match the app's current menus */}
+                  <li>In the left sidebar, click <strong>Platform Settings</strong></li>
+                  <li>Under <strong>Manage Review Profiles</strong>, find Facebook</li>
                   <li>Click <strong>"Disconnect"</strong></li>
                   <li>Confirm the disconnection</li>
                 </ol>
@@ -74,17 +75,20 @@ const DataDeletionInstructionsPage = () => {
                 </p>
                 <ol className="space-y-2 text-gray-700 mb-4">
                   <li>Log in to your Reputul account</li>
-                  <li>Go to <strong>Settings → Account</strong></li>
-                  <li>Scroll to the bottom and click <strong>"Delete Account"</strong></li>
-                  <li>Confirm deletion by typing your email</li>
-                  <li>Click <strong>"Permanently Delete"</strong></li>
+                  {/* CHANGED (account deletion): steps match the new Delete account feature */}
+                  <li>In the left sidebar, click <strong>Account &amp; Billing</strong></li>
+                  <li>Scroll to <strong>Delete account</strong> and click <strong>"Delete account…"</strong></li>
+                  <li>Confirm by typing your email</li>
+                  <li>Click <strong>"Delete organization permanently"</strong> (or <strong>"Delete my account"</strong> if you're a teammate rather than the owner)</li>
                 </ol>
                 <div className="bg-red-50 border border-red-200 rounded-lg p-4">
                   <p className="text-sm text-red-800 font-medium mb-1">
                     ⚠️ Warning: This action cannot be undone
                   </p>
                   <p className="text-sm text-red-700 mb-0">
-                    All your business data, reviews, customers, and platform connections will be permanently deleted.
+                    All your business data, reviews, customers, and platform connections will be permanently deleted,
+                    your subscription is cancelled, and Reputul's access to your Google and Facebook accounts is revoked.
+                    If you're a teammate rather than the owner, only your login is deleted.
                   </p>
                 </div>
               </div>
@@ -168,8 +172,8 @@ const DataDeletionInstructionsPage = () => {
               ⏱️ Deletion Timeline
             </h3>
             <ul className="space-y-2 text-sm text-purple-800 mb-0">
-              <li><strong>Immediate:</strong> Facebook connection disconnected in-app</li>
-              <li><strong>Within 24 hours:</strong> Facebook tokens cleared from database</li>
+              {/* CHANGED (account deletion): tokens are deleted at once now */}
+              <li><strong>Immediately:</strong> Facebook connection and its tokens deleted from our database (when you disconnect or delete your account)</li>
               <li><strong>Within 30 days:</strong> All Facebook-related data permanently removed from backups</li>
             </ul>
           </div>
