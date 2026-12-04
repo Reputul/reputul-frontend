@@ -96,3 +96,41 @@ export async function fetchGoogleSummary(businessId, token) {
   );
   return GoogleSummaryResponseSchema.parse(res.data);
 }
+
+// ADDED (Google OAuth) -----------------------------------------------------------------------------
+
+/** Where to send the user back to after Google sign-in (read by OAuthCallbackPage). */
+export const OAUTH_RETURN_KEY = "reputul:oauth-return-to";
+
+/** Tester override, so the button can be tried before VITE_GOOGLE_OAUTH_ENABLED is turned on for everyone. */
+export const GOOGLE_OAUTH_TESTER_KEY = "reputul:google-oauth";
+
+/**
+ * "Sign in with Google" is only usable by Google test users until Google verifies the app, so it's off by
+ * default. Turn it on for everyone with VITE_GOOGLE_OAUTH_ENABLED=true; testers can run
+ * localStorage.setItem("reputul:google-oauth", "on") in the browser console.
+ */
+export function isGoogleOAuthEnabled() {
+  if (import.meta.env.VITE_GOOGLE_OAUTH_ENABLED === "true") return true;
+  try {
+    return localStorage.getItem(GOOGLE_OAUTH_TESTER_KEY) === "on";
+  } catch {
+    return false;
+  }
+}
+
+const StartOAuthResponseSchema = z.object({ authUrl: z.string().url() }).passthrough();
+
+/** Ask the backend for Google's sign-in URL for this business. */
+export async function startGoogleOAuth(businessId, token) {
+  const res = await axios.get(
+    buildUrl(`/api/v1/platforms/connect/google_my_business?businessId=${encodeURIComponent(businessId)}`),
+    authHeaders(token)
+  );
+  const { authUrl } = StartOAuthResponseSchema.parse(res.data);
+  const url = new URL(authUrl);
+  if (url.hostname !== "accounts.google.com") {
+    throw new Error("Unexpected sign-in address");
+  }
+  return authUrl;
+}

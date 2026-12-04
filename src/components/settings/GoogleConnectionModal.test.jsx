@@ -10,7 +10,7 @@ import * as googleApi from "../../api/googleApi";
 vi.mock("axios");
 vi.mock("../../api/googleApi", async (importOriginal) => {
   const actual = await importOriginal();
-  return { ...actual, searchGooglePlaces: vi.fn(), connectGooglePlace: vi.fn() };
+  return { ...actual, searchGooglePlaces: vi.fn(), connectGooglePlace: vi.fn(), startGoogleOAuth: vi.fn() };
 });
 
 const business = { id: 10, name: "Acme Roofing", address: "123 Main St, Denver, CO" };
@@ -87,5 +87,53 @@ describe("GoogleConnectionModal", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(googleApi.connectGooglePlace).not.toHaveBeenCalled();
     expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  // ADDED (Google OAuth)
+  describe("Sign in with Google", () => {
+    const realLocation = window.location;
+    beforeEach(() => {
+      googleApi.searchGooglePlaces.mockResolvedValue([]);
+      Object.defineProperty(window, "location", {
+        configurable: true,
+        value: { ...realLocation, pathname: "/settings", assign: vi.fn() },
+      });
+    });
+    afterEach(() => {
+      Object.defineProperty(window, "location", { configurable: true, value: realLocation });
+      localStorage.removeItem("reputul:google-oauth");
+      sessionStorage.clear();
+    });
+
+    it("is a disabled teaser until Google OAuth is enabled", async () => {
+      render(<GoogleConnectionModal isOpen business={business} onClose={vi.fn()} onSuccess={vi.fn()} />);
+      expect(await screen.findByRole("button", { name: /sign in with google/i })).toBeDisabled();
+      expect(screen.getByText(/coming soon/i)).toBeInTheDocument();
+    });
+
+    it("sends the user to Google and remembers where to come back to", async () => {
+      localStorage.setItem("reputul:google-oauth", "on");
+      googleApi.startGoogleOAuth.mockResolvedValue("https://accounts.google.com/o/oauth2/v2/auth?client_id=x");
+      render(<GoogleConnectionModal isOpen business={business} onClose={vi.fn()} onSuccess={vi.fn()} />);
+
+      await userEvent.click(await screen.findByRole("button", { name: /sign in with google/i }));
+
+      expect(googleApi.startGoogleOAuth).toHaveBeenCalledWith(10);
+      await waitFor(() =>
+        expect(window.location.assign).toHaveBeenCalledWith("https://accounts.google.com/o/oauth2/v2/auth?client_id=x")
+      );
+      expect(sessionStorage.getItem("reputul:oauth-return-to")).toBe("/settings");
+    });
+
+    it("shows an error and stays put if sign-in can't start", async () => {
+      localStorage.setItem("reputul:google-oauth", "on");
+      googleApi.startGoogleOAuth.mockRejectedValue(new Error("boom"));
+      render(<GoogleConnectionModal isOpen business={business} onClose={vi.fn()} onSuccess={vi.fn()} />);
+
+      await userEvent.click(await screen.findByRole("button", { name: /sign in with google/i }));
+
+      expect(await screen.findByText(/couldn't start google sign-in|boom/i)).toBeInTheDocument();
+      expect(window.location.assign).not.toHaveBeenCalled();
+    });
   });
 });
