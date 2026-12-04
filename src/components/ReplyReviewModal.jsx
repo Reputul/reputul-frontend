@@ -3,6 +3,7 @@ import { X, Send, Star, ExternalLink } from 'lucide-react';
 import axios from 'axios';
 import { buildUrl } from '../config/api';
 import { useAuth } from '../context/AuthContext';
+import ReviewerAvatar from "./ReviewerAvatar"; // ADDED (reviewer photos)
 
 /**
  * Modal for replying to customer reviews
@@ -139,11 +140,8 @@ const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
             {/* Original Review */}
             <div className="bg-gray-50 rounded-lg border border-gray-200 p-4 mb-6">
               <div className="flex items-start gap-3 mb-3">
-                <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0">
-                  <span className="text-sm font-bold text-blue-700">
-                    {review.customerName?.charAt(0)?.toUpperCase() || 'A'}
-                  </span>
-                </div>
+                {/* CHANGED (reviewer photos): photo when available, else the first letter */}
+                <ReviewerAvatar review={review} className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0" textClassName="text-sm font-bold text-blue-700" />
                 <div className="flex-1">
                   <p className="font-semibold text-gray-900">
                     {review.customerName || 'Anonymous'}

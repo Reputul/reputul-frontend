@@ -6,6 +6,7 @@ import { buildUrl, API_ENDPOINTS } from '../config/api';
 import PlatformIcon from '../components/PlatformIcon';
 import { Search, Filter, Download, Star } from 'lucide-react';
 import ReviewManageModal from '../components/ReviewManageModal';
+import ReviewerAvatar from "../components/ReviewerAvatar"; // ADDED (reviewer photos)
 
 const ReviewsManagementPage = () => {
   const { token } = useAuth();
@@ -397,11 +398,8 @@ const ReviewsManagementPage = () => {
                   <div className="flex items-start justify-between mb-4">
                     <div className="flex items-start space-x-3 flex-1 min-w-0">
                       {/* Avatar */}
-                      <div className={`w-12 h-12 ${platformInfo.bg} rounded-full flex items-center justify-center flex-shrink-0`}>
-                        <span className="text-lg font-bold text-gray-700">
-                          {review.customerName?.charAt(0)?.toUpperCase() || 'A'}
-                        </span>
-                      </div>
+                      {/* CHANGED (reviewer photos): photo when available, else the first letter */}
+                      <ReviewerAvatar review={review} className={`w-12 h-12 ${platformInfo.bg} rounded-full flex items-center justify-center flex-shrink-0`} textClassName="text-lg font-bold text-gray-700" />
 
                       {/* Name + Date */}
                       <div className="flex-1 min-w-0">
