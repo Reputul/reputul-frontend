@@ -2,6 +2,8 @@ import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { API_ENDPOINTS, buildUrl } from "../config/api";
+// ADDED (service dates)
+import { todayDateOnly } from "../utils/dates";
 import { useAuth } from "../context/AuthContext";
 import { useBusiness } from "../context/BusinessContext";
 // ADDED (plan limits)
@@ -186,7 +188,7 @@ const ReviewRequestsPage = () => {
           phone: quickSendData.phone || null,
           businessId: selectedBusiness.id,
           serviceType: quickSendData.serviceType || "General Service",
-          serviceDate: new Date().toISOString().split("T")[0], // Today's date as YYYY-MM-DD
+          serviceDate: todayDateOnly(), // CHANGED (service dates): today in the owner's time zone, not UTC
         };
 
         console.log("Creating customer with payload:", customerPayload);

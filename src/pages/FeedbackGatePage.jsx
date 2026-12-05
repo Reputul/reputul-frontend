@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import axios from "axios";
 import { buildUrl } from '../config/api';
+// ADDED (service dates)
+import { formatServiceDate } from '../utils/dates';
 
 const FeedbackGatePage = () => {
   const { customerId } = useParams();
@@ -79,11 +81,13 @@ const FeedbackGatePage = () => {
             }`}
           >
             <svg 
-              className={`w-full h-full ${
+              // CHANGED (stars): unselected stars had no fill, so they drew solid black; fill both with currentColor
+              className={`w-full h-full fill-current ${
                 star <= rating 
-                  ? 'text-yellow-400 fill-current' 
+                  ? 'text-yellow-400' 
                   : 'text-gray-300'
               }`} 
+              aria-hidden="true" 
               viewBox="0 0 24 24"
             >
               <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
@@ -238,7 +242,8 @@ const FeedbackGatePage = () => {
               Hi {customer?.name}, we hope you were satisfied with your {customer?.serviceType} service.
             </p>
             <p className="text-gray-500">
-              Service Date: {customer?.serviceDate ? new Date(customer.serviceDate).toLocaleDateString() : 'Recent'}
+              {/* CHANGED (service dates): read the date-only value as a local day, so Dec 1 doesn't show as Nov 30 */}
+              Service Date: {formatServiceDate(customer?.serviceDate, 'Recent')}
             </p>
           </div>
         </div>

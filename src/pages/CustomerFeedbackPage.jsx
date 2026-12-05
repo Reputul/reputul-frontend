@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { API_ENDPOINTS, buildUrl } from '../config/api';
+// ADDED (service dates)
+import { formatServiceDate } from '../utils/dates';
 
 const CustomerFeedbackPage = () => {
   const { customerId } = useParams();
@@ -151,7 +153,8 @@ const CustomerFeedbackPage = () => {
               Hi {customer?.name}, we hope you were satisfied with your {customer?.serviceType} service.
             </p>
             <p className="text-gray-500">
-              Service Date: {customer?.serviceDate ? new Date(customer.serviceDate).toLocaleDateString() : 'Recent'}
+              {/* CHANGED (service dates): read the date-only value as a local day, so Dec 1 doesn't show as Nov 30 */}
+              Service Date: {formatServiceDate(customer?.serviceDate, 'Recent')}
             </p>
             
             {/* NEW: Show notice if coming from feedback gate */}

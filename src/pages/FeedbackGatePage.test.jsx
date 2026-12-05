@@ -82,6 +82,24 @@ describe("FeedbackGatePage", () => {
     expect(screen.getByRole("link", { name: "Send your feedback" })).toHaveAttribute("href", "/feedback/42");
   });
 
+  // ADDED (customer page polish)
+  it("shows the service date as the day it was entered", async () => {
+    axios.get.mockResolvedValue({
+      data: { customer: { name: "Mike", serviceType: "roof repair", serviceDate: "2026-12-01" }, business: { name: "Torres Roofing" } },
+    });
+    renderPage();
+    expect(await screen.findByText(`Service Date: ${new Date(2026, 11, 1).toLocaleDateString()}`)).toBeInTheDocument();
+  });
+
+  it("draws unselected stars in gray, not black", async () => {
+    axios.get.mockResolvedValue({ data: { customer: { name: "Mike" }, business: { name: "Torres Roofing" } } });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "2 stars" }));
+    const icon = (n) => screen.getByRole("button", { name: n }).querySelector("svg");
+    expect(icon("2 stars")).toHaveClass("fill-current", "text-yellow-400");
+    expect(icon("3 stars")).toHaveClass("fill-current", "text-gray-300");
+  });
+
   it("doesn't show customers a 'Google Compliant' claim", async () => {
     await rate(1);
     expect(screen.queryByText(/google compliant/i)).toBeNull();
