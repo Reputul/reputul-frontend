@@ -35,7 +35,7 @@ export const validateSignup = (form, agreedToTerms) => {
   if (!form.name.trim()) errors.name = 'Enter your name.';
   if (!form.email.trim()) errors.email = 'Enter your email address.';
   else if (!EMAIL_PATTERN.test(form.email.trim())) errors.email = 'Enter an email address like name@company.com.';
-  // TODO(clarify: can phone become optional, or must it stay for Twilio A2P consent? Kept required for now.)
+  // TODO(clarify: removing phone is blocked until the Twilio console shows whether a registration cites this form as the opt-in.)
   const phoneDigits = form.phone.replace(/\D/g, '');
   if (!form.phone.trim()) errors.phone = 'Enter your mobile number.';
   else if (phoneDigits.length < 10) errors.phone = 'Enter a mobile number with area code.';
@@ -270,7 +270,7 @@ const RegisterPage = () => {
                 </div>
               </div>
               <p id="phone-help" className="mt-1.5 text-xs text-slate-500">
-                We text you account and security alerts here. Reply STOP anytime.
+                For account alerts by text. Reply STOP anytime.
               </p>
               <FieldError id="phone-error" message={fieldErrors.phone} />
             </div>
