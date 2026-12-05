@@ -130,6 +130,12 @@ const InsightsPage = () => {
   );
 };
 
+// ADDED (insights NaN): a finite number, or 0
+const toNumber = (value) => {
+  const n = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(n) ? n : 0;
+};
+
 // ============================================
 // REVIEWS TAB
 // ============================================
@@ -142,10 +148,12 @@ const ReviewsTab = ({ data, period, setPeriod }) => {
   ];
 
   // Extract data with safe fallbacks
-  const healthScore = data?.reputationMetrics?.score || 0;
+  // CHANGED (insights NaN): the API once sent "wilsonScore": "NaN" (a string), and .toFixed() crashed the page.
+  // toNumber() turns anything that isn't a finite number into 0.
+  const healthScore = toNumber(data?.reputationMetrics?.score);
   const badge = data?.reputationMetrics?.badge || 'Unranked';
-  const wilsonScore = data?.reputationMetrics?.wilsonScore || 0;
-  const overallRating = data?.overallRating || 0;
+  const wilsonScore = toNumber(data?.reputationMetrics?.wilsonScore);
+  const overallRating = toNumber(data?.overallRating);
   const totalReviews = data?.totalReviews || 0;
   const platformPerformance = data?.platformPerformance || [];
   const reviewDistribution = data?.reviewDistribution || [];
