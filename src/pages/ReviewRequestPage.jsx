@@ -489,16 +489,14 @@ const ReviewRequestsPage = () => {
                 d="M9 12l2 2 4-4m6.938-4.697a3.42 3.42 0 01-.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 01.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138 3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138z"
               />
             </svg>
+            {/* CHANGED (review gating): the review page no longer routes low ratings to private feedback */}
             <span className="text-green-800 font-medium">
-              Google Compliant System Active
+              Every customer sees every review site
             </span>
           </div>
           <p className="text-green-700 text-sm mt-1">
-            ✅ All emails include ALL review platform options for ALL customers
-            <br />
-            ✅ Smart feedback gate routes customers based on initial rating
-            <br />✅ 1-3 star ratings → Private feedback • 4-5 star ratings →
-            Public platforms
+            After rating you, each customer gets the same choices: review you on Google or
+            Facebook, or send you private feedback.
           </p>
         </div>
       </div>

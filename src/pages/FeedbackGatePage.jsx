@@ -71,6 +71,9 @@ const FeedbackGatePage = () => {
             type="button"
             disabled={!interactive}
             onClick={() => interactive && onRate(star)}
+            // ADDED (review gating): accessible names for the star buttons
+            aria-label={`${star} star${star !== 1 ? 's' : ''}`}
+            aria-pressed={interactive ? star === rating : undefined}
             className={`${sizeClasses[size]} transition-all duration-200 ${
               interactive ? 'hover:scale-110 cursor-pointer' : 'cursor-default'
             }`}
@@ -101,6 +104,20 @@ const FeedbackGatePage = () => {
     };
     return descriptions[rating] || "";
   };
+
+  // ADDED (review gating): the same public review links for every rating, in a fixed order.
+  // The backend sends flat googleReviewUrl / facebookReviewUrl / yelpReviewUrl; the older
+  // reviewUrls.{google,facebook,yelp} shape is still read in case anything sends it.
+  const publicReviewLinks = routingDecision
+    ? [
+        { platform: "google", label: "Google", icon: <GoogleIcon />,
+          url: routingDecision.googleReviewUrl || routingDecision.reviewUrls?.google },
+        { platform: "facebook", label: "Facebook", icon: <FacebookIcon />,
+          url: routingDecision.facebookReviewUrl || routingDecision.reviewUrls?.facebook },
+        { platform: "yelp", label: "Yelp", icon: <YelpIcon />,
+          url: routingDecision.yelpReviewUrl || routingDecision.reviewUrls?.yelp },
+      ].filter((link) => Boolean(link.url))
+    : [];
 
   if (loading) {
     return (
@@ -146,145 +163,62 @@ const FeedbackGatePage = () => {
             </div>
           </div>
 
-          {/* Routing Decision Display */}
-          {routingDecision.routingDecision === 'public_reviews' ? (
-            // High rating (4-5 stars) - Show all public platforms
-            <div className="bg-white rounded-3xl shadow-xl p-8">
-              <div className="text-center mb-8">
-                <h2 className="text-2xl font-bold text-green-600 mb-4">
-                  🌟 Fantastic! Would you mind sharing your experience publicly?
-                </h2>
-                <p className="text-gray-600">
-                  Your positive review helps other customers find us and supports our business. 
-                  Choose whichever platform works best for you:
-                </p>
-              </div>
-
-              <div className="space-y-4 max-w-md mx-auto">
-                {/* Google Review Button */}
-                {routingDecision.reviewUrls?.google && (
-                  <a
-                    href={routingDecision.reviewUrls.google}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block bg-white hover:bg-gray-50 text-gray-700 px-6 py-4 rounded-xl font-semibold text-center transition-all duration-200 w-full text-lg border-2 border-blue-500 hover:border-blue-600 hover:shadow-lg transform hover:scale-105"
-                  >
-                    <div className="flex items-center justify-center space-x-3">
-                      <svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
-                        <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-                        <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
-                        <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
-                      </svg>
-                      <span>⭐ Review on Google</span>
-                    </div>
-                  </a>
-                )}
-                
-                {/* Facebook Review Button */}
-                {routingDecision.reviewUrls?.facebook && (
-                  <a
-                    href={routingDecision.reviewUrls.facebook}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block bg-white hover:bg-gray-50 text-gray-700 px-6 py-4 rounded-xl font-semibold text-center transition-all duration-200 w-full text-lg border-2 border-blue-600 hover:border-blue-700 hover:shadow-lg transform hover:scale-105"
-                  >
-                    <div className="flex items-center justify-center space-x-3">
-                      <svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" fill="#1877F2"/>
-                        <path d="M16.671 15.543l.532-3.47h-3.328v-2.25c0-.949.465-1.874 1.956-1.874h1.513V4.996s-1.374-.235-2.686-.235c-2.741 0-4.533 1.662-4.533 4.669v2.632H7.078v3.47h3.047v8.385a12.118 12.118 0 003.75 0v-8.385h2.796z" fill="#fff"/>
-                      </svg>
-                      <span>👍 Review on Facebook</span>
-                    </div>
-                  </a>
-                )}
-                
-                {/* Yelp Review Button */}
-                {routingDecision.reviewUrls?.yelp && (
-                  <a
-                    href={routingDecision.reviewUrls.yelp}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block bg-white hover:bg-gray-50 text-gray-700 px-6 py-4 rounded-xl font-semibold text-center transition-all duration-200 w-full text-lg border-2 border-red-500 hover:border-red-600 hover:shadow-lg transform hover:scale-105"
-                  >
-                    <div className="flex items-center justify-center space-x-3">
-                      <span className="text-red-500 text-2xl">⭐</span>
-                      <span>Review on Yelp</span>
-                    </div>
-                  </a>
-                )}
-              </div>
-              
-              <div className="mt-8 text-center">
-                <p className="text-sm text-gray-500 mb-4">
-                  ✅ Google Compliant: All platforms are equally available to all customers
-                </p>
-                <a 
-                  href={`/feedback/${customerId}`}
-                  className="text-blue-600 hover:text-blue-800 text-sm font-medium"
-                >
-                  Or share private feedback instead →
-                </a>
-              </div>
+          {/* CHANGED (review gating): every rating gets the same screen. All public review
+              sites are shown with equal weight, and private feedback is offered alongside them,
+              never instead of them. Before, the page compared routingDecision to 'public_reviews'
+              and read reviewUrls.google, but the backend sends PUBLIC_ENCOURAGED /
+              DETAILED_FEEDBACK_ENCOURAGED and flat googleReviewUrl fields, so every customer
+              (5 stars included) got the "share privately" screen with an empty public list. */}
+          <div className="bg-white rounded-2xl border border-gray-200 p-8">
+            <div className="text-center mb-8">
+              <h2 className="text-2xl font-bold text-gray-900 mb-4">
+                Would you share your experience?
+              </h2>
+              <p className="text-gray-600">
+                Pick wherever you usually leave reviews. It helps other people find{' '}
+                {business?.name || routingDecision.businessName || 'us'}.
+              </p>
             </div>
-          ) : (
-            // Low rating (1-3 stars) - Route to private feedback
-            <div className="bg-white rounded-3xl shadow-xl p-8">
-              <div className="text-center mb-8">
-                <h2 className="text-2xl font-bold text-blue-600 mb-4">
-                  💬 We'd love to hear more about your experience
-                </h2>
+
+            {publicReviewLinks.length > 0 && (
+              <ul className="space-y-3 max-w-md mx-auto" aria-label="Public review sites">
+                {publicReviewLinks.map((link) => (
+                  <li key={link.platform}>
+                    <a
+                      href={link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-center gap-3 bg-white hover:bg-gray-50 text-gray-900 px-6 py-4 rounded-lg font-semibold w-full text-lg border border-gray-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-600 focus-visible:ring-offset-2"
+                    >
+                      {link.icon}
+                      <span>Review on {link.label}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div className="mt-8 text-center">
+              {publicReviewLinks.length > 0 ? (
                 <p className="text-gray-600">
-                  Your feedback is important to us. Please share your thoughts privately 
-                  so we can improve our service and make things right.
+                  Prefer to tell {business?.name || routingDecision.businessName || 'us'} directly?{' '}
+                  <a
+                    href={`/feedback/${customerId}`}
+                    className="font-medium text-purple-700 underline hover:text-purple-800"
+                  >
+                    Send private feedback
+                  </a>
                 </p>
-              </div>
-
-              <div className="max-w-md mx-auto">
-                <a 
+              ) : (
+                <a
                   href={`/feedback/${customerId}`}
-                  className="block bg-blue-600 hover:bg-blue-700 text-white px-8 py-4 rounded-xl font-semibold text-center transition-all duration-200 w-full text-lg shadow-lg hover:shadow-xl transform hover:scale-105"
+                  className="inline-block bg-purple-700 hover:bg-purple-800 text-white px-8 py-4 rounded-lg font-semibold text-lg"
                 >
-                  💬 Share Your Feedback Privately
+                  Send your feedback
                 </a>
-                
-                <p className="text-center text-sm text-gray-500 mt-6">
-                  Your private feedback helps us improve our service
-                </p>
-              </div>
-
-              <div className="mt-8 text-center">
-                <p className="text-xs text-gray-400 mb-2">
-                  ✅ Google Compliant: All review options are available to all customers
-                </p>
-                <details className="text-left max-w-md mx-auto">
-                  <summary className="text-blue-600 hover:text-blue-800 text-sm cursor-pointer font-medium">
-                    View public review options
-                  </summary>
-                  <div className="mt-4 space-y-2">
-                    {routingDecision.reviewUrls?.google && (
-                      <a href={routingDecision.reviewUrls.google} target="_blank" rel="noopener noreferrer" 
-                         className="block text-sm text-blue-600 hover:text-blue-800">
-                        • Google Reviews
-                      </a>
-                    )}
-                    {routingDecision.reviewUrls?.facebook && (
-                      <a href={routingDecision.reviewUrls.facebook} target="_blank" rel="noopener noreferrer" 
-                         className="block text-sm text-blue-600 hover:text-blue-800">
-                        • Facebook Reviews  
-                      </a>
-                    )}
-                    {routingDecision.reviewUrls?.yelp && (
-                      <a href={routingDecision.reviewUrls.yelp} target="_blank" rel="noopener noreferrer" 
-                         className="block text-sm text-blue-600 hover:text-blue-800">
-                        • Yelp Reviews
-                      </a>
-                    )}
-                  </div>
-                </details>
-              </div>
+              )}
             </div>
-          )}
+          </div>
         </div>
       </div>
     );
@@ -321,7 +255,7 @@ const FeedbackGatePage = () => {
           </div>
 
           {error && (
-            <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-6">
+            <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-6" role="alert">
               <div className="flex items-center">
                 <svg className="w-5 h-5 text-red-600 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.464 0L4.35 16.5c-.77.833.192 2.5 1.732 2.5z" />
@@ -334,9 +268,9 @@ const FeedbackGatePage = () => {
           {/* Star Rating Selection */}
           <div className="flex flex-col items-center space-y-8">
             <div className="flex justify-center">
-              <StarRating 
-                rating={selectedRating} 
-                onRate={setSelectedRating} 
+              <StarRating
+                rating={selectedRating}
+                onRate={setSelectedRating}
                 interactive={true}
                 size="large"
               />
@@ -372,16 +306,35 @@ const FeedbackGatePage = () => {
               )}
             </button>
           </div>
-
-          <div className="mt-8 text-center">
-            <p className="text-xs text-gray-400">
-              ✅ Google Compliant: All customers see all review options
-            </p>
-          </div>
+          {/* CHANGED (review gating): removed the customer-facing "✅ Google Compliant" line;
+              customers don't need it, and the page's behavior is what has to be compliant */}
         </div>
       </div>
     </div>
   );
 };
+
+// ADDED (review gating): platform icons for the review buttons (same SVGs the page used before)
+const GoogleIcon = () => (
+  <svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+    <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+    <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+    <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+  </svg>
+);
+
+const FacebookIcon = () => (
+  <svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" fill="#1877F2"/>
+    <path d="M16.671 15.543l.532-3.47h-3.328v-2.25c0-.949.465-1.874 1.956-1.874h1.513V4.996s-1.374-.235-2.686-.235c-2.741 0-4.533 1.662-4.533 4.669v2.632H7.078v3.47h3.047v8.385a12.118 12.118 0 003.75 0v-8.385h2.796z" fill="#fff"/>
+  </svg>
+);
+
+const YelpIcon = () => (
+  <span className="text-red-600 text-xl font-bold" aria-hidden="true">
+    Y
+  </span>
+);
 
 export default FeedbackGatePage;
