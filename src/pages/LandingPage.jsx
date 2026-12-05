@@ -154,8 +154,9 @@ const LandingPage = () => {
                 Turn Happy Customers Into Your Best <span className="text-[#7d2ae8]">Salespeople.</span>
               </h1>
               
+              {/* CHANGED (review gating): no longer promises to intercept negative feedback */}
               <p className="text-xl text-slate-600 mb-8 leading-relaxed">
-                The automated reputation engine that captures 5-star reviews, intercepts negative feedback privately, and ranks you #1 on Google Maps—while you sleep.
+                The automated reputation engine that asks every customer for a review, lets unhappy customers reach you privately, and helps you climb on Google Maps—while you sleep.
               </p>
 
               <div className="flex flex-col sm:flex-row gap-4 mb-12">
@@ -347,11 +348,12 @@ const LandingPage = () => {
             {/* Feature 2: Top Right */}
             <div className="md:col-span-2 bg-purple-50 rounded-3xl p-8 border border-purple-100 flex flex-col justify-center">
               <div className="flex items-start justify-between mb-4">
-                <h3 className="text-xl font-bold text-slate-900">The "Complaint Shield"</h3>
+                {/* CHANGED (review gating): the old copy promised to route ratings under 4 stars away from Google, which is review gating */}
+                <h3 className="text-xl font-bold text-slate-900">Hear about problems first</h3>
                 <ShieldAlert className="text-[#7d2ae8]" />
               </div>
               <p className="text-slate-600 text-sm">
-                We route anything under 4 stars to a private feedback form. You get a chance to fix the issue *before* it goes public on Google.
+                Every customer can leave a public review or message you privately. When someone has a problem, you hear about it and can make it right.
               </p>
             </div>
 
