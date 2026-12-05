@@ -1,4 +1,6 @@
 // src/utils/reviewLinkUtils.js
+// ADDED (service dates)
+import { formatServiceDate } from './dates';
 
 /**
  * Utility functions for generating review links and URLs
@@ -225,7 +227,7 @@ export const generateTemplateVariables = (customer, business) => {
     
     // Service variables
     serviceType: customer.serviceType || 'service',
-    serviceDate: customer.serviceDate ? new Date(customer.serviceDate).toLocaleDateString() : 'recently',
+    serviceDate: formatServiceDate(customer.serviceDate, 'recently'), // CHANGED (service dates): no off-by-one day
     
     // Review URLs - Google compliant (all platforms available)
     googleReviewUrl: reviewUrls.google,

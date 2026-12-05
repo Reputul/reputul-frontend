@@ -137,6 +137,10 @@ function AppContent() {
     "/reviews",
     "/settings",
     "/settings/integrations",
+    // ADDED (customer pages): pages a business's customers open from a review request
+    // shouldn't show Reputul's own marketing menu (it also called the waitlist API on every visit)
+    "/feedback-gate",
+    "/feedback",
   ];
 
   const shouldShowNavbar = !noNavbarRoutes.some((route) =>
