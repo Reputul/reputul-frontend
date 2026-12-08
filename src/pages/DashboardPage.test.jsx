@@ -7,7 +7,7 @@ import axios from "axios";
 import DashboardPage from "./DashboardPage";
 
 vi.mock("axios");
-vi.mock("../context/AuthContext", () => ({ useAuth: () => ({ token: "t" }) }));
+vi.mock("../context/AuthContext", () => ({ useAuth: () => ({ token: "t", user: { name: "Rj Culley" } }) })); // CHANGED (dashboard friendly style): user for the greeting
 let business = { id: 7, name: "Torres Roofing", googlePlaceId: "abc" };
 vi.mock("../context/BusinessContext", () => ({
   useBusiness: () => ({ selectedBusiness: business, businesses: [business], refreshBusinesses: vi.fn() }),
@@ -62,11 +62,19 @@ describe("DashboardPage", () => {
     expect(screen.getByTestId("tile-new")).toHaveTextContent("2");
     expect(screen.getByTestId("tile-reply")).toHaveTextContent("50%");
     expect(screen.getByRole("region", { name: /review requests/i })).toHaveTextContent("Left a review");
-    expect(screen.getByRole("region", { name: /rating breakdown/i })).toHaveTextContent("3★ or less");
+    expect(screen.getByRole("region", { name: /how people rate you/i })).toHaveTextContent("3 stars or less");
     expect(screen.getByRole("region", { name: /where reviews come from/i })).toHaveTextContent("Facebook");
 
     fireEvent.click(within(waiting).getByRole("button", { name: "Reply to Dana" }));
     expect(screen.getByRole("dialog")).toHaveTextContent("Replying to Dana");
+  });
+
+  // ADDED (dashboard friendly style)
+  it("greets the user by first name and names the business", async () => {
+    mockApi({ reviews: [{ id: 1, rating: 5, source: "google", createdAt: iso(2), syncedAt: iso(0.003) }] });
+    renderPage();
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Hi Rj, here's how Torres Roofing is doing");
+    expect(await screen.findByText(/Last 30 days · synced/)).toBeInTheDocument();
   });
 
   it("shows the caught-up state when every review has a reply", async () => {
@@ -74,14 +82,14 @@ describe("DashboardPage", () => {
       reviews: [{ id: 1, rating: 5, customerName: "Lee", source: "google", createdAt: iso(2), platformResponse: "Thanks" }],
     });
     renderPage();
-    expect(await screen.findByText("You're caught up")).toBeInTheDocument();
+    expect(await screen.findByText("You're all caught up")).toBeInTheDocument();
   });
 
   it("shows the setup checklist for a new account", async () => {
     business = { id: 7, name: "Torres Roofing" };
     mockApi({ reviews: [], stats: { totalSent: 0 } });
     renderPage();
-    expect(await screen.findByRole("region", { name: /get set up/i })).toHaveTextContent("1 of 3 done");
+    expect(await screen.findByRole("region", { name: /get you set up/i })).toHaveTextContent("1 of 3 done");
     expect(screen.getByRole("progressbar", { name: /setup progress/i })).toHaveAttribute("aria-valuenow", "1");
     // Only the current step gets its button
     expect(screen.getByRole("button", { name: "Connect Google" })).toBeInTheDocument();

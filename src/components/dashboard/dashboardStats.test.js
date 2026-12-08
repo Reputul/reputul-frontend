@@ -5,6 +5,7 @@ import {
   changeSentence,
   requestFunnel,
   durationLabel,
+  friendlyAge,
   sourceLabel,
 } from "./dashboardStats";
 
@@ -70,6 +71,14 @@ describe("helpers", () => {
     expect(requestFunnel({ totalSent: 0 })).toBeNull();
     const f = requestFunnel({ totalSent: 10, opened: 6, clicked: 4, completed: 2 });
     expect(f.map((x) => x.percent)).toEqual([100, 60, 40, 20]);
+  });
+
+  it("writes friendly ages", () => {
+    expect(friendlyAge(daysAgo(0, -0.5), now)).toBe("30 minutes ago");
+    expect(friendlyAge(daysAgo(1), now)).toBe("yesterday");
+    expect(friendlyAge(daysAgo(5), now)).toBe("5 days ago");
+    expect(friendlyAge(daysAgo(21), now)).toBe("3 weeks ago");
+    expect(friendlyAge(null, now)).toBe("");
   });
 
   it("formats durations and sources", () => {

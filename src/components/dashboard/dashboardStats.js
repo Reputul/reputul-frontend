@@ -52,6 +52,24 @@ export const ageLabel = (value, now = new Date()) => {
   return `${Math.round(months / 12)}y`;
 };
 
+// ADDED (dashboard friendly style): "5 days ago", "2 weeks ago" for review rows
+export const friendlyAge = (value, now = new Date()) => {
+  const d = toDate(value);
+  if (!d) return "";
+  const mins = Math.max(0, Math.round((now - d) / 60000));
+  const plural = (n, unit) => `${n} ${unit}${n === 1 ? "" : "s"} ago`;
+  if (mins < 2) return "just now";
+  if (mins < 60) return plural(mins, "minute");
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return plural(hours, "hour");
+  const days = Math.round(hours / 24);
+  if (days < 14) return days === 1 ? "yesterday" : plural(days, "day");
+  if (days < 60) return plural(Math.round(days / 7), "week");
+  const months = Math.round(days / 30);
+  if (months < 24) return plural(months, "month");
+  return plural(Math.round(months / 12), "year");
+};
+
 /** Hours formatted for people: "45m", "6h", "2.5d". */
 export const durationLabel = (hours) => {
   if (hours == null || !Number.isFinite(hours)) return null;
@@ -159,7 +177,14 @@ export function computeDashboardStats(reviews = [], days = 30, now = new Date())
     .filter(Boolean)
     .sort((a, b) => b - a)[0] || null;
 
+  // ADDED (dashboard friendly style): newest sync time, for "synced 4 minutes ago" in the header
+  const lastSynced = list
+    .map((r) => toDate(r.syncedAt))
+    .filter(Boolean)
+    .sort((a, b) => b - a)[0] || null;
+
   return {
+    lastSynced,
     totalReviews: list.length,
     averageRating: average(list),
     periodCount: current.length,
