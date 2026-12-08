@@ -10,3 +10,14 @@
 .reputul-shimmer {
   animation: reputul-shimmer 2s infinite;
 }
+/* ADDED (mobile nav): 200ms ease-out slide-up for bottom sheets (DESIGN.md "Motion") */
+@keyframes reputul-sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.reputul-sheet-up {
+  animation: reputul-sheet-up 200ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reputul-sheet-up { animation: none; }
+}
