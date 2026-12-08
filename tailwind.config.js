@@ -7,9 +7,8 @@ export default {
     extend: {
       fontFamily: {
         'poppins': ['Poppins', 'sans-serif'],
-        // ADDED (design): DESIGN.md fonts, opt-in per page until the app-wide swap
-        'plex': ['"IBM Plex Sans"', 'ui-sans-serif', 'sans-serif'],
-        'plex-mono': ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],
+        // CHANGED (dashboard friendly style): Nunito replaces IBM Plex; opt-in per page until the app-wide swap
+        'nunito': ['Nunito', 'ui-sans-serif', 'sans-serif'],
       },
       colors: {
         primary: {
@@ -25,13 +24,14 @@ export default {
           900: '#4c1d95',
           950: '#2e1065',
         },
-        // ADDED (design): DESIGN.md "Report card" tokens, alongside `primary`
+        // ADDED (design): design tokens, alongside `primary`
+        // CHANGED (dashboard friendly style): warmer purple-gray neutrals from option A
         brand: { 50: '#F5F3FF', 600: '#6D28D9', 700: '#5B21B6' },
-        ink: '#0F172A',
-        'text-2': '#475569',
-        'text-3': '#64748B',
-        canvas: '#F1F5F9',
-        rule: { DEFAULT: '#E2E8F0', strong: '#CBD5E1' },
+        ink: '#1F1B2E',
+        'text-2': '#5B5670',
+        'text-3': '#6B6580',
+        canvas: '#F6F4FB',
+        rule: { DEFAULT: '#EFECF6', strong: '#DCD8E6' },
         good: { DEFAULT: '#047857', bg: '#ECFDF5' },
         waiting: { DEFAULT: '#B45309', bg: '#FFFBEB' },
         bad: { DEFAULT: '#B91C1C', bg: '#FEF2F2' },
