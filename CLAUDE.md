@@ -32,7 +32,7 @@ This is the frontend for **Reputul**, a business reputation management platform.
 ### Tech Stack
 - **Framework**: React 19.1.0 with Create React App
 - **Routing**: React Router DOM 7.7.0
-- **Styling**: Tailwind CSS 3.4.17 with custom gradients and utilities
+- **Styling**: Tailwind CSS 3.4.17 (design system in `DESIGN.md`)
 - **HTTP Client**: Axios for API communication
 - **Notifications**: React Toastify 11.0.5
 - **Backend API**: http://localhost:8080 (Spring Boot backend)
@@ -118,14 +118,22 @@ src/
 
 ### Styling Conventions
 
-#### Tailwind CSS Usage
-- Modern gradient backgrounds: `from-slate-900 via-blue-900 to-indigo-900`
+<!-- CHANGED (design): the UI follows DESIGN.md ("Warm and rounded", chosen 2026-12-08); the old gradient conventions are kept below as legacy -->
+**Follow [DESIGN.md](DESIGN.md) for all new and changed UI.** It defines the tokens, components, page recipes, copy and do/don't list. The dashboard (`DashboardPage`, `components/dashboard/DashboardSections.jsx`) is the reference implementation. In short:
+- White cards with 20px radius and one soft shadow (`0 1px 2px rgb(31 27 46 / 0.06)`, no border) on a `#F6F4FB` canvas; `#EFECF6` hairlines between rows. Pill-shaped buttons, inputs and bars.
+- Nunito (`font-nunito`) for everything; numbers in weight 800 with `tabular-nums`. Sentence case. Friendly, plain copy ("Hi Rj, here's how Torres Roofing is doing").
+- One brand color, purple `#6D28D9`, for the page's one primary action; other buttons are white with a 1.5px `#DCD8E6` outline. Text in ink `#1F1B2E` and `#5B5670`.
+- Color only on small solid marks: amber `#F59E0B` stars, status dots, bars, icons. **Never a pale tint behind same-colored text or icons** (pastel avatars, pink alert boxes, light purple buttons). Status is a dot or icon plus a word.
+- No gradients, glass (`backdrop-blur`, `bg-white/x`), big shadows, hover scale/lift, or emoji in the UI. lucide-react icons at stroke 2.
+- Mobile first: 44px+ tap targets (48px primary), one column, 2 stat tiles on phones.
+
+#### Legacy conventions (existing code only; don't use for new work)
+These describe how most current pages are built. Migrate them toward DESIGN.md when you touch a page.
+- Gradient backgrounds: `from-slate-900 via-blue-900 to-indigo-900`
 - Card-based layouts with `rounded-xl shadow-sm border border-gray-100`
 - Hover effects and transitions: `hover:shadow-md transition-all duration-200`
 - Color system: Blue (primary), Green (success), Yellow (ratings), Purple (secondary)
-
-#### Component Patterns
-- Consistent spacing: `p-6` for cards, `space-y-4` for form fields
+- Spacing: `p-6` for cards, `space-y-4` for form fields
 - Button styles: `bg-gradient-to-r from-primary-500 to-primary-600` with hover states
 - Form inputs: `border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500`
 
