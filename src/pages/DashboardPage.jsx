@@ -32,6 +32,7 @@ import {
 } from "../components/dashboard/DashboardSections";
 import { computeDashboardStats, friendlyAge, requestFunnel, sourceLabel } from "../components/dashboard/dashboardStats";
 import GoogleRatingCard from "../components/google/GoogleRatingCard"; // ADDED (Google sync)
+import ReputationSummaryCard from "../components/dashboard/ReputationSummaryCard"; // ADDED (ai-summary)
 
 // Modals
 import AddBusinessModal from "../components/dashboard/modals/AddBusinessModal";
@@ -62,6 +63,10 @@ const DashboardPage = () => {
   const [reviewsError, setReviewsError] = useState(null);
   const [days, setDays] = useState(30); // ADDED (dashboard redesign): period picker, 7 / 30 / 90 days
   const [openReview, setOpenReview] = useState(null); // ADDED (dashboard redesign): reply modal
+  // ADDED (ai-summary): reputation check-up
+  const [summary, setSummary] = useState(null);
+  const [summaryLoading, setSummaryLoading] = useState(true);
+  const [summaryError, setSummaryError] = useState(null);
 
   // Modals
   const [showAddBusiness, setShowAddBusiness] = useState(false);
@@ -133,12 +138,32 @@ const DashboardPage = () => {
     }
   }, [token, selectedBusiness]);
 
+  // ADDED (ai-summary): summary + top priority. The server caches it, so refetching after a reply is cheap.
+  const fetchSummary = useCallback(async () => {
+    if (!token || !selectedBusiness) return;
+    try {
+      setSummaryLoading(true);
+      setSummaryError(null);
+      const res = await axios.get(buildUrl(API_ENDPOINTS.INSIGHTS.SUMMARY(selectedBusiness.id)), {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setSummary(res.data || null);
+    } catch (err) {
+      console.error("Reputation summary fetch failed", err?.name);
+      setSummary(null);
+      setSummaryError(err?.response?.data?.error || "Couldn't load your reputation check-up.");
+    } finally {
+      setSummaryLoading(false);
+    }
+  }, [token, selectedBusiness]);
+
   useEffect(() => {
     if (selectedBusiness) {
       fetchDashboardData();
       fetchReviews();
+      fetchSummary(); // ADDED (ai-summary)
     }
-  }, [selectedBusiness, fetchDashboardData, fetchReviews]);
+  }, [selectedBusiness, fetchDashboardData, fetchReviews, fetchSummary]);
 
   // ADDED (dashboard redesign): everything the tiles, lists and charts show
   const stats = useMemo(() => computeDashboardStats(reviews, days), [reviews, days]);
@@ -332,6 +357,21 @@ const DashboardPage = () => {
     },
   ];
   const setupDone = setupSteps.every((step) => step.done);
+
+  // ADDED (ai-summary): the check-up's button goes straight to the fix
+  const handleSummaryAction = (action) => {
+    if (action === "connect_google") {
+      navigate("/settings/integrations");
+    } else if (action === "reply") {
+      // Unhappy reviews first, then the oldest waiting
+      const waiting = stats.waiting || [];
+      const first = waiting.find((r) => Number(r.rating) <= 3) || waiting[0];
+      if (first) setOpenReview(first);
+      else document.getElementById("waiting-heading")?.scrollIntoView({ behavior: "smooth" });
+    } else {
+      openAsk();
+    }
+  };
   const loadingAny = reviewsLoading || requestStatsLoading;
   const sources = [...new Set(reviews.map((r) => sourceLabel(r.source)))].filter((s) => s !== "Added by you");
 
@@ -399,6 +439,17 @@ const DashboardPage = () => {
           </div>
         )}
 
+        {/* ADDED (ai-summary): reputation check-up. New accounts see the setup checklist instead. */}
+        {(loadingAny || setupDone) && (
+          <ReputationSummaryCard
+            summary={summary}
+            loading={summaryLoading || loadingAny}
+            error={summaryError}
+            onRetry={fetchSummary}
+            onAction={handleSummaryAction}
+          />
+        )}
+
         {/* New accounts: the checklist replaces the tiles until setup is done */}
         {loadingAny ? (
           <StatTilesSkeleton />
@@ -463,13 +514,15 @@ const DashboardPage = () => {
         onClose={() => setOpenReview(null)}
         businessName={selectedBusiness?.name}
         business={selectedBusiness}
-        onReplyPosted={(reviewId, text) =>
+        // CHANGED (ai-summary): also refresh the check-up, whose priority may change after a reply
+        onReplyPosted={(reviewId, text) => {
           setReviews((prev) =>
             prev.map((r) =>
               r.id === reviewId ? { ...r, platformResponse: text, platformResponseAt: new Date().toISOString() } : r
             )
-          )
-        }
+          );
+          fetchSummary();
+        }}
       />
 
       {/* Modals */}

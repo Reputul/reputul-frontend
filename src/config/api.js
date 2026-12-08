@@ -93,7 +93,9 @@ const API_CONFIG = {
       BATCH_RECALCULATE: "/api/v1/reputation/batch/recalculate",
     },
     INSIGHTS: {
-      BY_BUSINESS: (businessId, period = '30d') => `/api/v1/insights/business/${businessId}?period=${period}`
+      BY_BUSINESS: (businessId, period = '30d') => `/api/v1/insights/business/${businessId}?period=${period}`,
+      // ADDED (ai-summary): reputation check-up (summary + top priority) for the dashboard
+      SUMMARY: (businessId) => `/api/v1/insights/business/${businessId}/summary`
     },
     BILLING: {
       // EXISTING ENDPOINTS (keep these if you use them)
