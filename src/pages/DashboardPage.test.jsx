@@ -19,8 +19,14 @@ vi.mock("../components/ReviewManageModal", () => ({
 
 const iso = (daysAgo) => new Date(Date.now() - daysAgo * 86400000).toISOString();
 
-const mockApi = ({ reviews = [], stats = { totalSent: 4, opened: 3, clicked: 2, completed: 1 }, reviewsFail = false } = {}) => {
+// CHANGED (ai-summary): optional reputation check-up response (summary) or failure (summaryFail)
+const mockApi = ({ reviews = [], stats = { totalSent: 4, opened: 3, clicked: 2, completed: 1 }, reviewsFail = false, summary = null, summaryFail = false } = {}) => {
   axios.get.mockImplementation((url) => {
+    if (url.includes("/insights/business/7/summary")) {
+      return summaryFail
+        ? Promise.reject({ response: { data: { error: "Summary is down" } } })
+        : Promise.resolve({ data: summary });
+    }
     if (url.includes("/review-requests/stats")) return Promise.resolve({ data: stats });
     if (url.includes("/reviews/business/7")) {
       return reviewsFail
@@ -75,6 +81,43 @@ describe("DashboardPage", () => {
     renderPage();
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Hi Rj, here's how Torres Roofing is doing");
     expect(await screen.findByText(/Last 30 days · synced/)).toBeInTheDocument();
+  });
+
+  // ADDED (ai-summary)
+  it("shows the reputation check-up, and its reply button opens the unhappy review first", async () => {
+    mockApi({
+      reviews: [
+        { id: 1, rating: 5, customerName: "Lee", source: "google", createdAt: iso(1) },
+        { id: 2, rating: 2, customerName: "Dana", source: "google", createdAt: iso(3) },
+      ],
+      summary: {
+        businessId: 7,
+        summary: "Customers like you, but one unhappy review has no reply.",
+        priority: { code: "REPLY_TO_UNHAPPY_REVIEWS", title: "Reply to your unhappy review", detail: "People read the low ones first.", action: "reply" },
+        source: "ai",
+      },
+    });
+    renderPage();
+
+    const card = await screen.findByRole("region", { name: "Your reputation check-up" });
+    expect(card).toHaveTextContent("one unhappy review has no reply");
+    expect(within(card).getByRole("heading", { name: "Reply to your unhappy review" })).toBeInTheDocument();
+    expect(card).toHaveTextContent("Written by AI");
+    expect(axios.get).toHaveBeenCalledWith(expect.stringContaining("/api/v1/insights/business/7/summary"), expect.anything());
+
+    fireEvent.click(within(card).getByRole("button", { name: "Reply now" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Replying to Dana");
+  });
+
+  // ADDED (ai-summary)
+  it("shows a retry when the check-up fails, without hiding the rest of the dashboard", async () => {
+    mockApi({ reviews: [{ id: 1, rating: 5, source: "google", createdAt: iso(2) }], summaryFail: true });
+    renderPage();
+
+    expect(await screen.findByText("Summary is down")).toBeInTheDocument();
+    expect(screen.getByTestId("tile-rating")).toHaveTextContent("5.0");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(axios.get.mock.calls.filter(([url]) => url.includes("/summary")).length).toBe(2);
   });
 
   it("shows the caught-up state when every review has a reply", async () => {
