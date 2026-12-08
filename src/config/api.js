@@ -15,6 +15,13 @@ const API_CONFIG = {
       PROFILE: "/api/v1/users/profile",
       DASHBOARD: "/api/v1/users/dashboard",
     },
+    // ADDED (owner alerts)
+    NOTIFICATIONS: {
+      PREFERENCES: "/api/v1/users/me/notification-preferences",
+      PUSH_CONFIG: "/api/v1/users/me/push-subscriptions/config",
+      PUSH_SUBSCRIPTIONS: "/api/v1/users/me/push-subscriptions",
+      PUSH_TEST: "/api/v1/users/me/push-subscriptions/test",
+    },
     BUSINESS: {
       LIST: "/api/v1/businesses",
       BY_ID: (id) => `/api/v1/businesses/${id}`,

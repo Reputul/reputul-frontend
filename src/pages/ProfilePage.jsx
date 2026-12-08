@@ -1,4 +1,5 @@
 import DeleteAccountSection from '../components/account/DeleteAccountSection'; // ADDED (account deletion)
+import NotificationSettings from '../components/account/NotificationSettings'; // ADDED (owner alerts)
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
@@ -668,6 +669,9 @@ const ProfilePage = () => {
                   </div>
                 </form>
               </div>
+
+              {/* ADDED (owner alerts): new review alerts by email, text and phone */}
+              <NotificationSettings />
 
               {/* Enhanced Account Actions */}
               <div className="bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/20 p-10">
