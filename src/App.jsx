@@ -37,6 +37,7 @@ import ReviewPlatformsPage from "./pages/ReviewPlatformsPage";
 import CustomerFeedbackPage from "./pages/CustomerFeedbackPage";
 import FeedbackGatePage from "./pages/FeedbackGatePage";
 import ReviewLinkPage from "./pages/ReviewLinkPage"; // ADDED (review-request tracking)
+import UnsubscribePage from "./pages/UnsubscribePage"; // ADDED (email unsubscribe)
 import OptInPolicy from "./pages/OptInPolicy";
 import PricingPage from "./pages/PricingPage";
 import AccountBillingPage from "./pages/AccountBillingPage";
@@ -143,6 +144,7 @@ function AppContent() {
     "/feedback-gate",
     "/feedback",
     "/r/", // ADDED (review-request tracking): the customer's review link. Keep the slash: "/r" alone matches "/reviews"
+    "/unsubscribe", // ADDED (email unsubscribe): customer-facing, no Reputul menu
   ];
 
   const shouldShowNavbar = !noNavbarRoutes.some((route) =>
@@ -212,6 +214,9 @@ function AppContent() {
           {/* ADDED (review-request tracking): links in review requests, keyed by a random per-request token */}
           <Route path="/r/:token" element={<ReviewLinkPage />} />
           <Route path="/r/:token/feedback" element={<ReviewLinkPage mode="feedback" />} />
+          {/* ADDED (email unsubscribe): the link in every customer email, plus the old id/?org= links */}
+          <Route path="/unsubscribe" element={<UnsubscribePage />} />
+          <Route path="/unsubscribe/:token" element={<UnsubscribePage />} />
           <Route path="/opt-in-policy" element={<OptInPolicy />} />
 
           {/* Error routes */}
