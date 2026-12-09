@@ -36,6 +36,7 @@ import ReviewRequestPage from "./pages/ReviewRequestPage";
 import ReviewPlatformsPage from "./pages/ReviewPlatformsPage";
 import CustomerFeedbackPage from "./pages/CustomerFeedbackPage";
 import FeedbackGatePage from "./pages/FeedbackGatePage";
+import ReviewLinkPage from "./pages/ReviewLinkPage"; // ADDED (review-request tracking)
 import OptInPolicy from "./pages/OptInPolicy";
 import PricingPage from "./pages/PricingPage";
 import AccountBillingPage from "./pages/AccountBillingPage";
@@ -141,6 +142,7 @@ function AppContent() {
     // shouldn't show Reputul's own marketing menu (it also called the waitlist API on every visit)
     "/feedback-gate",
     "/feedback",
+    "/r/", // ADDED (review-request tracking): the customer's review link. Keep the slash: "/r" alone matches "/reviews"
   ];
 
   const shouldShowNavbar = !noNavbarRoutes.some((route) =>
@@ -207,6 +209,9 @@ function AppContent() {
             path="/feedback/:customerId"
             element={<CustomerFeedbackPage />}
           />
+          {/* ADDED (review-request tracking): links in review requests, keyed by a random per-request token */}
+          <Route path="/r/:token" element={<ReviewLinkPage />} />
+          <Route path="/r/:token/feedback" element={<ReviewLinkPage mode="feedback" />} />
           <Route path="/opt-in-policy" element={<OptInPolicy />} />
 
           {/* Error routes */}
