@@ -40,6 +40,7 @@ const ReviewRequestsPage = () => {
     phone: "",
     serviceType: "General Service",
     saveAsCustomer: true,
+    smsConsent: false, // ADDED (sms consent): user confirms the customer agreed to texts
   });
 
   useEffect(() => {
@@ -158,6 +159,12 @@ const ReviewRequestsPage = () => {
       return;
     }
 
+    // ADDED (sms consent): texts need the customer's permission (TCPA / carrier rules)
+    if (deliveryMethod === "SMS" && !quickSendData.smsConsent) {
+      setError("Please confirm this customer agreed to get texts from you");
+      return;
+    }
+
     // If saving as customer, validate required fields
     if (quickSendData.saveAsCustomer) {
       if (!quickSendData.businessId) {
@@ -260,6 +267,8 @@ const ReviewRequestsPage = () => {
           customerId: customerId,
           businessId: selectedBusiness.id,
           deliveryMethod,
+          // ADDED (sms consent): recorded on the customer; the backend never overrides a STOP
+          smsConsent: deliveryMethod === "SMS" && quickSendData.smsConsent,
         },
         { headers: { Authorization: `Bearer ${token}` } }
       );
@@ -298,6 +307,7 @@ const ReviewRequestsPage = () => {
         phone: "",
         serviceType: "General Service",
         saveAsCustomer: true,
+        smsConsent: false, // ADDED (sms consent)
       }));
       setShowSendModal(false);
     } catch (err) {
@@ -935,6 +945,33 @@ const ReviewRequestsPage = () => {
                         className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
                       />
                     </div>
+
+                    {/* ADDED (sms consent): required before texting someone */}
+                    {deliveryMethod === "SMS" && (
+                      <div className="flex items-start gap-2">
+                        <input
+                          type="checkbox"
+                          id="smsConsent"
+                          checked={quickSendData.smsConsent}
+                          onChange={(e) =>
+                            setQuickSendData((prev) => ({
+                              ...prev,
+                              smsConsent: e.target.checked,
+                            }))
+                          }
+                          aria-describedby="smsConsentHelp"
+                          className="mt-1 h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
+                        />
+                        <div>
+                          <label htmlFor="smsConsent" className="text-sm font-medium text-gray-700">
+                            This customer agreed to get texts from {selectedBusiness?.name || "us"}
+                          </label>
+                          <p id="smsConsentHelp" className="text-xs text-gray-500">
+                            Required by law before texting. Customers who replied STOP won&apos;t be texted.
+                          </p>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Save as Customer Options */}
                     <div className="border-t border-gray-200 pt-4">
