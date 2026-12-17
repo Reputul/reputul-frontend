@@ -3,6 +3,7 @@ import { useAuth } from "../context/AuthContext";
 import axios from "axios";
 import { toast } from "sonner";
 import { buildUrl } from "../config/api";
+import { useConfirm } from "../components/common/ConfirmDialog"; // ADDED (popups)
 import CampaignCard from "../components/campaigns/CampaignCard";
 import InteractiveCampaignBuilder from "../components/campaigns/InteractiveCampaignBuilder";
 import EditCampaignStepModal from "../components/campaigns/EditCampaignStepModal";
@@ -39,15 +40,19 @@ const CampaignsPage = () => {
     }
   };
 
+  const [askConfirm, confirmDialog] = useConfirm(); // ADDED (popups)
+
   const handleToggleCampaign = async (campaignId, isActive) => {
     const campaign = campaigns.find((c) => c.id === campaignId);
 
     if (isActive && campaign?.isDefault) {
-      const confirmed = window.confirm(
-        "⚠️ This is your default campaign.\n\n" +
-          "Deactivating it means new review requests won't be enrolled automatically.\n\n" +
-          "Are you sure you want to continue?"
-      );
+      // CHANGED (popups): ConfirmDialog instead of a browser confirm
+      const confirmed = await askConfirm({
+        title: `Turn off "${campaign.name}"?`,
+        message:
+          "It's your default campaign. While it's off, new review requests won't start a follow-up sequence on their own.",
+        confirmLabel: "Turn off",
+      });
       if (!confirmed) return;
     }
 
@@ -111,11 +116,14 @@ const CampaignsPage = () => {
     const campaign = campaigns.find((c) => c.id === campaignId);
     const currentDefault = campaigns.find((c) => c.isDefault);
 
-    const confirmed = window.confirm(
-      `Set "${campaign?.name}" as your default campaign?\n\n` +
-        `This will replace "${currentDefault?.name}" as the default.\n\n` +
-        `New review requests will automatically use this campaign.`
-    );
+    // CHANGED (popups): ConfirmDialog instead of a browser confirm
+    const confirmed = await askConfirm({
+      title: `Make "${campaign?.name}" your default?`,
+      message: currentDefault
+        ? `New review requests will use it instead of "${currentDefault.name}".`
+        : "New review requests will use it.",
+      confirmLabel: "Make default",
+    });
 
     if (!confirmed) return;
 
@@ -147,11 +155,13 @@ const CampaignsPage = () => {
       return;
     }
 
-    const confirmed = window.confirm(
-      `⚠️ Delete "${campaign?.name}"?\n\n` +
-        `This will permanently delete this campaign and all its steps.\n\n` +
-        `This action cannot be undone.`
-    );
+    // CHANGED (popups): ConfirmDialog instead of a browser confirm
+    const confirmed = await askConfirm({
+      title: `Delete "${campaign?.name}"?`,
+      message: "The campaign and all its steps are deleted. Requests already sent aren't affected. This can't be undone.",
+      confirmLabel: "Delete campaign",
+      tone: "danger",
+    });
 
     if (!confirmed) return;
 
@@ -358,6 +368,7 @@ const CampaignsPage = () => {
           onSave={handleSaveStep}
         />
       )}
+      {confirmDialog /* ADDED (popups) */}
     </div>
   );
 };

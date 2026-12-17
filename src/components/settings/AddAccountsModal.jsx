@@ -6,10 +6,16 @@ import { X, Search, ExternalLink } from "lucide-react";
 import axios from "axios";
 import { buildUrl } from "../../config/api";
 import GoogleConnectionModal from "./GoogleConnectionModal";
+// ADDED (popups)
+import { useConfirm } from "../common/ConfirmDialog";
+import InlineError from "../common/InlineError";
+import { friendlyError } from "../../utils/friendlyError";
 
 const AddAccountsModal = ({ isOpen, onClose, business, connectedPlatforms = [], onConnect }) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [connectingPlatform, setConnectingPlatform] = useState(null);
+  const [connectError, setConnectError] = useState(""); // ADDED (popups): shown under the search bar
+  const [askConfirm, confirmDialog] = useConfirm(); // ADDED (popups)
 
   // Platform definitions
   const platforms = [
@@ -87,14 +93,12 @@ const AddAccountsModal = ({ isOpen, onClose, business, connectedPlatforms = [], 
           window.location.href = response.data.authUrl;
         } else {
           console.error("No auth URL returned");
-          alert("Failed to connect Facebook. Please try again.");
+          setConnectError("Couldn't start connecting Facebook. Try again."); // CHANGED (popups)
         }
       } catch (error) {
         console.error("Error connecting Facebook:", error);
-        alert(
-          error.response?.data?.error || 
-          "Failed to connect Facebook. Please try again."
-        );
+        // CHANGED (popups): inline in the modal; the server's sentence only, never a bare code
+        setConnectError(friendlyError(error, "Couldn't start connecting Facebook. Try again."));
       }
     } else {
       // For other platforms, just call onConnect
@@ -104,9 +108,15 @@ const AddAccountsModal = ({ isOpen, onClose, business, connectedPlatforms = [], 
 
   // Handle disconnect
   const handleDisconnect = async (platformId) => {
-    if (!window.confirm(`Are you sure you want to disconnect ${platformId}?`)) {
-      return;
-    }
+    // CHANGED (popups): ConfirmDialog instead of a browser confirm
+    const platformName = platforms.find((p) => p.id === platformId)?.name || platformId;
+    const ok = await askConfirm({
+      title: `Disconnect ${platformName}?`,
+      message: `Reputul stops syncing new ${platformName} reviews. Reviews you already have stay in Reputul.`,
+      confirmLabel: "Disconnect",
+      tone: "danger",
+    });
+    if (!ok) return;
 
     try {
       // TODO: Call API to disconnect platform
@@ -117,7 +127,7 @@ const AddAccountsModal = ({ isOpen, onClose, business, connectedPlatforms = [], 
       onConnect?.(platformId); // Refresh the list
     } catch (error) {
       console.error("Error disconnecting platform:", error);
-      alert("Failed to disconnect platform. Please try again.");
+      setConnectError("Couldn't disconnect. Try again."); // CHANGED (popups)
     }
   };
 
@@ -151,6 +161,7 @@ const AddAccountsModal = ({ isOpen, onClose, business, connectedPlatforms = [], 
                 className="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-gray-900 placeholder-gray-400"
               />
             </div>
+            <InlineError message={connectError} onDismiss={() => setConnectError("")} className="mt-3" /> {/* ADDED (popups) */}
           </div>
 
           {/* Platform List */}
@@ -268,6 +279,7 @@ const AddAccountsModal = ({ isOpen, onClose, business, connectedPlatforms = [], 
       )}
 
       {/* Facebook Connection Sub-Modal - Not needed, uses OAuth redirect */}
+      {confirmDialog /* ADDED (popups) */}
     </>
   );
 };

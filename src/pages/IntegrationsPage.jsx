@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Zap, Plus, Copy, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useConfirm } from '../components/common/ConfirmDialog'; // ADDED (popups)
 import axios from 'axios';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE || 'http://localhost:8080';
@@ -8,6 +9,7 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE || 'http://localhost:8080';
 export default function IntegrationsPage() {
   const [apiKeys, setApiKeys] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [askConfirm, confirmDialog] = useConfirm(); // ADDED (popups)
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newKeyName, setNewKeyName] = useState('');
   const [createdKey, setCreatedKey] = useState(null);
@@ -57,9 +59,14 @@ export default function IntegrationsPage() {
   };
 
   const deleteApiKey = async (keyId, keyName) => {
-    if (!window.confirm(`Are you sure you want to revoke "${keyName}"?`)) {
-      return;
-    }
+    // CHANGED (popups): ConfirmDialog instead of a browser confirm
+    const ok = await askConfirm({
+      title: `Revoke "${keyName}"?`,
+      message: "Anything using this key stops working right away. This can't be undone.",
+      confirmLabel: 'Revoke key',
+      tone: 'danger',
+    });
+    if (!ok) return;
 
     try {
       const token = localStorage.getItem('token');
@@ -68,7 +75,7 @@ export default function IntegrationsPage() {
       });
       
       fetchApiKeys();
-      toast.success('API key revoked successfully');
+      toast.success(`Revoked ${keyName}`); // CHANGED (popups): plain copy
     } catch (error) {
       console.error('Error deleting API key:', error);
       toast.error('Failed to revoke API key');
@@ -247,6 +254,7 @@ export default function IntegrationsPage() {
           </div>
         </div>
       )}
+      {confirmDialog /* ADDED (popups) */}
     </div>
   );
 }

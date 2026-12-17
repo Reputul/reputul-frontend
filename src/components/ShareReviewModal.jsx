@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { X, Facebook, CheckCircle } from 'lucide-react';
 import { Star } from 'lucide-react';
 import ReviewerAvatar from "./ReviewerAvatar"; // ADDED (reviewer photos)
+// ADDED (popups)
+import InlineError from "./common/InlineError";
+import { friendlyError } from "../utils/friendlyError";
 
 /**
  * Modal for sharing reviews to Facebook
@@ -10,6 +13,7 @@ import ReviewerAvatar from "./ReviewerAvatar"; // ADDED (reviewer photos)
 const ShareReviewModal = ({ review, business, onClose }) => {
   const [sharing, setSharing] = useState(false);
   const [shared, setShared] = useState(false);
+  const [shareError, setShareError] = useState(''); // ADDED (popups): shown above the buttons
 
   // Generate Facebook post preview text
   const generatePostText = () => {
@@ -19,6 +23,7 @@ const ShareReviewModal = ({ review, business, onClose }) => {
 
   // Handle Facebook share
   const handleFacebookShare = async () => {
+    setShareError(''); // ADDED (popups)
     setSharing(true);
 
     try {
@@ -41,7 +46,7 @@ const ShareReviewModal = ({ review, business, onClose }) => {
 
     } catch (error) {
       console.error('Error sharing to Facebook:', error);
-      alert('Failed to share to Facebook. Please try again.');
+      setShareError(friendlyError(error, "Couldn't post to Facebook. Try again.")); // CHANGED (popups): inline instead of a browser alert
     } finally {
       setSharing(false);
     }
@@ -172,6 +177,7 @@ const ShareReviewModal = ({ review, business, onClose }) => {
                 </div>
 
                 {/* Actions */}
+                <InlineError message={shareError} className="mb-3" /> {/* ADDED (popups) */}
                 <div className="flex gap-3">
                   <button
                     onClick={onClose}

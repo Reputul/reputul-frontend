@@ -5,6 +5,12 @@ import { useNavigate } from "react-router-dom";
 // ADDED (plan limits)
 import { getPlanLimitError, notifyPlanChanged } from "../api/planApi";
 import { buildUrl } from "../config/api";
+// ADDED (popups): in-app messages instead of browser popups
+import { toast } from "sonner";
+import { useConfirm } from "../components/common/ConfirmDialog";
+import InlineError from "../components/common/InlineError";
+import UpgradePrompt from "../components/plan/UpgradePrompt";
+import { friendlyError } from "../utils/friendlyError";
 
 const CustomerManagementPage = () => {
   const { token } = useAuth();
@@ -33,6 +39,15 @@ const CustomerManagementPage = () => {
 
   // SMS consent state
   const [showSmsConsentModal, setShowSmsConsentModal] = useState(null);
+
+  // ADDED (popups): where each message shows instead of a browser popup
+  const [askConfirm, confirmDialog] = useConfirm();
+  const [loadError, setLoadError] = useState("");
+  const [formError, setFormError] = useState(""); // add / edit customer forms
+  const [sendError, setSendError] = useState(""); // review request modal
+  const [sendBlocked, setSendBlocked] = useState(null); // plan limit in the review request modal
+  const [consentError, setConsentError] = useState(""); // SMS consent modal
+  const [detailsError, setDetailsError] = useState(""); // customer details modal (delete)
 
   const [newCustomer, setNewCustomer] = useState({
     businessId: "",
@@ -79,9 +94,11 @@ const CustomerManagementPage = () => {
     setBusinesses(businessRes.data);
     setCustomers(customerRes.data);
     setTemplates(templateRes.data);
+    setLoadError(""); // ADDED (popups)
     } catch (err) {
       console.error("Error fetching data:", err);
-      alert("Failed to load data");
+      // CHANGED (popups): inline message with "Try again" instead of a browser alert
+      setLoadError(friendlyError(err, "Couldn't load your customers. Check your connection and try again."));
     } finally {
       setLoading(false);
     }
@@ -128,9 +145,11 @@ const CustomerManagementPage = () => {
       !newCustomer.serviceDate ||
       !newCustomer.serviceType
     ) {
-      alert("Please fill in all required fields");
+      // CHANGED (popups): inline under the form instead of a browser alert
+      setFormError("Fill in the business, name, email, service date and service type.");
       return;
     }
+    setFormError("");
 
     try {
       const customerData = {
@@ -156,11 +175,12 @@ const CustomerManagementPage = () => {
         smsOptIn: false,
       });
       setShowAddCustomer(false);
-      alert("Customer added successfully!");
+      toast.success(`Added ${customerData.name}`); // CHANGED (popups): toast instead of a browser alert
       fetchData();
     } catch (err) {
       console.error("Error adding customer:", err);
-      alert("Failed to add customer");
+      // CHANGED (popups): inline under the form instead of a browser alert
+      setFormError(friendlyError(err, "Couldn't add this customer. Check the details and try again."));
     }
   }, [newCustomer, token, fetchData]);
 
@@ -171,9 +191,11 @@ const CustomerManagementPage = () => {
       !editCustomer.serviceDate ||
       !editCustomer.serviceType
     ) {
-      alert("Please fill in all required fields");
+      // CHANGED (popups): inline under the form instead of a browser alert
+      setFormError("Fill in the name, email, service date and service type.");
       return;
     }
+    setFormError("");
 
     try {
       const customerData = {
@@ -190,62 +212,66 @@ const CustomerManagementPage = () => {
       );
 
       setShowEditCustomer(null);
-      alert("Customer updated successfully!");
+      toast.success(`Saved changes to ${editCustomer.name}`); // CHANGED (popups): toast instead of a browser alert
       fetchData();
     } catch (err) {
       console.error("Error updating customer:", err);
-      alert("Failed to update customer");
+      // CHANGED (popups): inline under the form instead of a browser alert
+      setFormError(friendlyError(err, "Couldn't save your changes. Try again."));
     }
   }, [editCustomer, token, fetchData]);
 
+  // CHANGED (popups): takes the customer (not just the id) so the dialog can name them;
+  // ConfirmDialog instead of a browser confirm, toast / inline error instead of a browser alert.
   const handleDeleteCustomer = useCallback(
-    async (customerId) => {
-      if (
-        !window.confirm(
-          "Are you sure you want to delete this customer? This action cannot be undone."
-        )
-      ) {
-        return;
-      }
+    async (customer) => {
+      setDetailsError("");
+      const ok = await askConfirm({
+        title: `Delete ${customer.name}?`,
+        message: "They'll be removed from your customer list. This can't be undone.",
+        confirmLabel: "Delete customer",
+        tone: "danger",
+      });
+      if (!ok) return;
 
       try {
-        await axios.delete(buildUrl(`/api/v1/customers/${customerId}`), {
+        await axios.delete(buildUrl(`/api/v1/customers/${customer.id}`), {
           headers: { Authorization: `Bearer ${token}` },
         });
-        alert("Customer deleted successfully!");
+        setShowCustomerDetails(null);
+        toast.success(`Deleted ${customer.name}`);
         fetchData();
       } catch (err) {
         console.error("Error deleting customer:", err);
-        alert("Failed to delete customer");
+        setDetailsError(friendlyError(err, `Couldn't delete ${customer.name}. Try again.`));
       }
     },
-    [token, fetchData]
+    [token, fetchData, askConfirm]
   );
 
   // Handle both email and SMS delivery with SMS consent validation
   const handleSendReviewRequest = useCallback(
     async (customer) => {
       // Validate delivery method requirements
+      // CHANGED (popups): these show inside the modal instead of a browser alert
+      setSendError("");
+      setSendBlocked(null);
       if (deliveryMethod === "SMS") {
         if (!customer.phone) {
-          alert("Customer phone number is required for SMS delivery");
+          setSendError(`Add a mobile number for ${customer.name} to send by text.`);
           return;
         }
         if (!phoneValidation.valid) {
-          alert("Please enter a valid phone number for SMS delivery");
+          setSendError("That mobile number doesn't look right. Fix it to send by text.");
           return;
         }
         // NEW: Check SMS consent
         if (!customer.smsOptIn) {
-          alert(
-            "Customer has not consented to receive SMS messages. Please update their consent first."
-          );
+          setSendError(`${customer.name} hasn't agreed to texts yet. Turn on SMS consent first.`);
           return;
         }
         if (customer.smsOptOut) {
-          alert(
-            "Customer has opted out of SMS messages and cannot receive SMS until they opt back in."
-          );
+          setSendError(`${customer.name} replied STOP, so they can't get texts until they opt back in.`);
           return;
         }
       }
@@ -272,26 +298,23 @@ const CustomerManagementPage = () => {
         );
 
         // ADDED (plan limits): blocked by the plan -> offer the pricing page
+        // CHANGED (popups): UpgradePrompt in the modal instead of a browser confirm; toast on send;
+        // a failed send keeps the modal open with the reason instead of a browser alert.
         const blocked = getPlanLimitError(response.data);
         if (blocked) {
-          if (window.confirm(`${blocked.message}\n\nSee plans now?`)) {
-            navigate(blocked.upgradeUrl);
-          }
+          setSendBlocked(blocked);
+          return;
         } else if (response.data.status === "SENT") {
           notifyPlanChanged();
           const method = response.data.deliveryMethod || deliveryMethod;
           const recipient =
             response.data.recipient ||
             (method === "SMS" ? customer.phone : customer.email);
-          alert(
-            `Review request sent successfully via ${method} to ${customer.name} (${recipient})!`
-          );
+          toast.success(`Sent to ${customer.name} by ${method === "SMS" ? "text" : "email"} (${recipient})`);
         } else {
-          alert(
-            `Failed to send review request: ${
-              response.data.errorMessage || "Unknown error"
-            }`
-          );
+          const reason = friendlyError({ response: { data: { error: response.data.errorMessage } } }, "");
+          setSendError(reason ? `Couldn't send to ${customer.name}. ${reason}` : `Couldn't send to ${customer.name}. Try again.`);
+          return;
         }
 
         setShowReviewRequestModal(null);
@@ -302,11 +325,9 @@ const CustomerManagementPage = () => {
         // ADDED (plan limits)
         const blocked = getPlanLimitError(err);
         if (blocked) {
-          if (window.confirm(`${blocked.message}\n\nSee plans now?`)) {
-            navigate(blocked.upgradeUrl);
-          }
+          setSendBlocked(blocked); // CHANGED (popups)
         } else {
-          alert("Failed to send review request");
+          setSendError(friendlyError(err, `Couldn't send to ${customer.name}. Try again.`)); // CHANGED (popups)
         }
       } finally {
         setSendingReview(false);
@@ -347,18 +368,19 @@ const CustomerManagementPage = () => {
           smsOptOut: false, // Clear opt-out when opting in
         };
 
-        await axios.put(buildUrl(`/api/v1/ scustomers/${customer.id}`), updateData, {
+        // CHANGED (popups): fixed the address; it had a stray " s" ("/api/v1/ scustomers/"), so this always failed
+        await axios.put(buildUrl(`/api/v1/customers/${customer.id}`), updateData, {
           headers: { Authorization: `Bearer ${token}` },
         });
 
-        alert(
-          `SMS consent ${optIn ? "enabled" : "disabled"} for ${customer.name}`
-        );
+        // CHANGED (popups): toast instead of a browser alert
+        toast.success(`Texts ${optIn ? "turned on" : "turned off"} for ${customer.name}`);
         setShowSmsConsentModal(null);
         fetchData(); // Refresh customer data
       } catch (err) {
         console.error("Error updating SMS consent:", err);
-        alert("Failed to update SMS consent");
+        // CHANGED (popups): inline in the consent modal instead of a browser alert
+        setConsentError(friendlyError(err, `Couldn't update text consent for ${customer.name}. Try again.`));
       }
     },
     [token, fetchData]
@@ -412,6 +434,7 @@ const CustomerManagementPage = () => {
       notes: customer.notes || "",
       smsOptIn: customer.smsOptIn || false, // NEW: Include SMS consent
     });
+    setFormError(""); // ADDED (popups)
     setShowEditCustomer(customer);
   };
 
@@ -421,6 +444,8 @@ const CustomerManagementPage = () => {
     setSelectedTemplate("");
     setDeliveryMethod("EMAIL");
     setPhoneValidation({ valid: true, message: "" });
+    setSendError(""); // ADDED (popups)
+    setSendBlocked(null);
   };
 
   // Handle delivery method change and validate phone
@@ -548,7 +573,7 @@ const CustomerManagementPage = () => {
           </div>
           <div className="flex items-center space-x-2">
             <button
-              onClick={() => setShowCustomerDetails(customer)}
+              onClick={() => { setDetailsError(""); setShowCustomerDetails(customer); }} // CHANGED (popups): clear old error
               className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
             >
               <svg
@@ -658,7 +683,7 @@ const CustomerManagementPage = () => {
           </button>
           {customer.phone && (
             <button
-              onClick={() => setShowSmsConsentModal(customer)}
+              onClick={() => { setConsentError(""); setShowSmsConsentModal(customer); }} // CHANGED (popups): clear old error
               className="px-3 py-2 bg-green-100 text-green-700 rounded-lg text-sm font-medium hover:bg-green-200 transition-colors"
               title="Manage SMS Consent"
             >
@@ -698,6 +723,19 @@ const CustomerManagementPage = () => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50 p-6">
       <div className="max-w-7xl mx-auto">
+        {/* ADDED (popups): load failure shows here with a retry instead of a browser alert */}
+        {loadError && (
+          <div className="mb-6 flex flex-col sm:flex-row sm:items-center gap-3">
+            <InlineError message={loadError} className="flex-1" />
+            <button
+              type="button"
+              onClick={() => { setLoading(true); fetchData(); }}
+              className="min-h-[44px] px-4 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+            >
+              Try again
+            </button>
+          </div>
+        )}
         {/* Header */}
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6">
           <div className="flex justify-between items-center">
@@ -731,7 +769,7 @@ const CustomerManagementPage = () => {
                 <span>Review Requests</span>
               </button>
               <button
-                onClick={() => setShowAddCustomer(true)}
+                onClick={() => { setFormError(""); setShowAddCustomer(true); }} // CHANGED (popups): clear old error
                 className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-3 rounded-xl flex items-center space-x-2 hover:from-blue-700 hover:to-blue-800 transition-all duration-200 shadow-lg"
               >
                 <svg
@@ -1242,6 +1280,9 @@ const CustomerManagementPage = () => {
               )}
             </div>
 
+            {/* ADDED (popups): send errors and plan limits show here instead of in a popup */}
+            <InlineError message={sendError} className="mb-4" />
+            <UpgradePrompt error={sendBlocked} className="mb-4" />
             <div className="flex justify-end gap-3">
               <button
                 onClick={() => setShowReviewRequestModal(null)}
@@ -1354,6 +1395,7 @@ const CustomerManagementPage = () => {
               </div>
             </div>
 
+            <InlineError message={consentError} className="mb-4" /> {/* ADDED (popups) */}
             <div className="flex justify-end gap-3">
               <button
                 onClick={() => setShowSmsConsentModal(null)}
@@ -1548,6 +1590,7 @@ const CustomerManagementPage = () => {
                 </div>
               </div>
 
+              <InlineError message={formError} className="mt-6" /> {/* ADDED (popups) */}
               <div className="flex space-x-3 mt-6">
                 <button
                   onClick={handleAddCustomer}
@@ -1749,6 +1792,7 @@ const CustomerManagementPage = () => {
                 </div>
               </div>
 
+              <InlineError message={formError} className="mt-6" /> {/* ADDED (popups) */}
               <div className="flex space-x-3 mt-6">
                 <button
                   onClick={handleUpdateCustomer}
@@ -1907,6 +1951,7 @@ const CustomerManagementPage = () => {
                 </div>
               )}
 
+              <InlineError message={detailsError} /> {/* ADDED (popups) */}
               <div className="flex space-x-3 pt-4 border-t border-gray-200">
                 <button
                   onClick={() => {
@@ -1939,10 +1984,8 @@ const CustomerManagementPage = () => {
                   </button>
                 )}
                 <button
-                  onClick={() => {
-                    setShowCustomerDetails(null);
-                    handleDeleteCustomer(showCustomerDetails.id);
-                  }}
+                  // CHANGED (popups): keep the details open while the dialog asks; it closes after the delete
+                  onClick={() => handleDeleteCustomer(showCustomerDetails)}
                   className="px-4 py-3 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                 >
                   Delete
@@ -1952,6 +1995,7 @@ const CustomerManagementPage = () => {
           </div>
         </div>
       )}
+      {confirmDialog /* ADDED (popups) */}
     </div>
   );
 };

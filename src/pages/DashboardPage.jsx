@@ -35,6 +35,7 @@ import GoogleRatingCard from "../components/google/GoogleRatingCard"; // ADDED (
 import ReputationSummaryCard from "../components/dashboard/ReputationSummaryCard"; // ADDED (ai-summary)
 
 // Modals
+import { friendlyError } from "../utils/friendlyError"; // ADDED (popups)
 import AddBusinessModal from "../components/dashboard/modals/AddBusinessModal";
 import EditBusinessModal from "../components/dashboard/modals/EditBusinessModal";
 // CHANGED (ask for review): the email-only RequestReviewsModal is replaced by the shared Ask form (text, email or both,
@@ -169,8 +170,21 @@ const DashboardPage = () => {
   const handleBusinessChange = (e) =>
     setNewBusiness((prev) => ({ ...prev, [e.target.name]: e.target.value }));
 
+  // ADDED (popups): business form errors and plan limits show inside the modals instead of browser popups
+  const [businessError, setBusinessError] = useState("");
+  const [businessBlocked, setBusinessBlocked] = useState(null);
+  const [editBusinessError, setEditBusinessError] = useState("");
+  useEffect(() => {
+    if (showAddBusiness) {
+      setBusinessError("");
+      setBusinessBlocked(null);
+    }
+  }, [showAddBusiness]);
+
   const handleCreateBusiness = async (e) => {
     e.preventDefault();
+    setBusinessError(""); // ADDED (popups)
+    setBusinessBlocked(null);
     try {
       await axios.post(buildUrl(API_ENDPOINTS.BUSINESS.LIST), newBusiness, {
         headers: { Authorization: `Bearer ${token}` },
@@ -187,20 +201,20 @@ const DashboardPage = () => {
       notifyPlanChanged(); // ADDED (plan limits)
     } catch (err) {
       // ADDED (plan limits): location limit or ended trial -> offer the pricing page
+      // CHANGED (popups): UpgradePrompt and an inline error in the modal instead of browser popups
       const blocked = getPlanLimitError(err);
       if (blocked) {
-        if (window.confirm(`${blocked.message}\n\nSee plans now?`)) {
-          navigate(blocked.upgradeUrl);
-        }
+        setBusinessBlocked(blocked);
         return;
       }
-      alert("Failed to create business");
+      setBusinessError(friendlyError(err, "Couldn't add your business. Check the details and try again."));
     }
   };
 
   const handleEditBusiness = (business) => {
     setEditingBusiness(business.id);
     setEditBusinessData({ ...business });
+    setEditBusinessError(""); // ADDED (popups)
   };
 
   const handleUpdateBusiness = async (e) => {
@@ -215,7 +229,8 @@ const DashboardPage = () => {
       refreshBusinesses();
       fetchDashboardData();
     } catch (err) {
-      alert("Failed to update");
+      // CHANGED (popups): inline in the edit modal instead of a browser alert
+      setEditBusinessError(friendlyError(err, "Couldn't save your business details. Try again."));
     }
   };
 
@@ -264,6 +279,8 @@ const DashboardPage = () => {
           newBusiness={newBusiness}
           handleBusinessChange={handleBusinessChange}
           handleCreateBusiness={handleCreateBusiness}
+          error={businessError}
+          blocked={businessBlocked}
         />
       </>
     );
@@ -477,6 +494,8 @@ const DashboardPage = () => {
         handleCreateBusiness={handleCreateBusiness}
         businesses={businesses}
         fetchBusinesses={refreshBusinesses}
+        error={businessError} // ADDED (popups)
+        blocked={businessBlocked}
       />
       <EditBusinessModal
         editingBusiness={editingBusiness}
@@ -489,6 +508,7 @@ const DashboardPage = () => {
           }))
         }
         handleUpdateBusiness={handleUpdateBusiness}
+        error={editBusinessError} // ADDED (popups)
       />
       {/* CHANGED (ask for review): the shared Ask form; refresh the request numbers after a send */}
       <AskForReviewModal

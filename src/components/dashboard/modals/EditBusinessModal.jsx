@@ -1,5 +1,6 @@
 import React from 'react';
 import BusinessLogoUpload from '../../business/BusinessLogoUpload';
+import InlineError from '../../common/InlineError'; // ADDED (popups)
 
 const EditBusinessModal = ({ 
   editingBusiness, 
@@ -8,7 +9,8 @@ const EditBusinessModal = ({
   handleEditBusinessChange, 
   handleUpdateBusiness,
   businesses,
-  fetchBusinesses 
+  fetchBusinesses,
+  error, // ADDED (popups): shown above the buttons instead of a browser alert
 }) => {
   if (!editingBusiness) return null;
 
@@ -122,6 +124,7 @@ const EditBusinessModal = ({
             />
           </div>
 
+          <InlineError message={error} className="mb-4" /> {/* ADDED (popups) */}
           <div className="flex space-x-3">
             <button
               type="submit"
