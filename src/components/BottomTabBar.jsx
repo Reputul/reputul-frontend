@@ -19,7 +19,8 @@ const ICON_PROPS = { size: 22, strokeWidth: 1.75, "aria-hidden": true };
 const TABS = [
   { label: "Inbox", to: "/dashboard", Icon: Inbox },
   { label: "Reviews", to: "/reviews", Icon: Star },
-  { label: "Ask", to: "/review-requests", Icon: Send },
+  // CHANGED (ask for review): the Ask tab opens the Ask form on Review Requests
+  { label: "Ask", to: "/review-requests?ask=1", Icon: Send },
 ];
 
 // Everything the sidebar has that isn't already a tab

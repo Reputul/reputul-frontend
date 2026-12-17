@@ -37,7 +37,9 @@ import ReputationSummaryCard from "../components/dashboard/ReputationSummaryCard
 // Modals
 import AddBusinessModal from "../components/dashboard/modals/AddBusinessModal";
 import EditBusinessModal from "../components/dashboard/modals/EditBusinessModal";
-import RequestReviewsModal from "../components/dashboard/modals/RequestReviewsModal";
+// CHANGED (ask for review): the email-only RequestReviewsModal is replaced by the shared Ask form (text, email or both,
+// now or later). The old modal's file is left in place.
+import AskForReviewModal from "../components/ask/AskForReviewModal";
 
 // Helper function
 const getBestGoogleReviewUrl = (business) => {
@@ -87,12 +89,6 @@ const DashboardPage = () => {
     phone: "",
     website: "",
     address: "",
-  });
-  const [requestReviewsData, setRequestReviewsData] = useState({
-    selectedBusiness: "",
-    customerEmail: "",
-    customerName: "",
-    message: "",
   });
 
   // --- DATA FETCHING ---
@@ -223,40 +219,6 @@ const DashboardPage = () => {
     }
   };
 
-  const handleRequestReviews = async (e) => {
-    e.preventDefault();
-    try {
-      const response = await axios.post(
-        buildUrl("/api/v1/review-requests/send-direct"),
-        requestReviewsData,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      // ADDED (plan limits): this endpoint answers 200 + status FAILED when it couldn't send
-      if (response.data?.status === "FAILED") {
-        const blocked = getPlanLimitError(response.data);
-        if (blocked) {
-          if (window.confirm(`${blocked.message}\n\nSee plans now?`)) {
-            navigate(blocked.upgradeUrl);
-          }
-        } else {
-          alert(response.data.errorMessage || response.data.message || "Failed to send");
-        }
-        return;
-      }
-      notifyPlanChanged();
-      setRequestReviewsData({
-        selectedBusiness: "",
-        customerEmail: "",
-        customerName: "",
-        message: "",
-      });
-      setShowRequestReviews(false);
-      alert("Request sent!");
-      fetchDashboardData();
-    } catch (err) {
-      alert("Failed to send");
-    }
-  };
 
   // --- RENDER ---
 
@@ -313,11 +275,7 @@ const DashboardPage = () => {
   // waiting on a reply, reviews by month, star breakdown, per-site breakdown, request funnel, latest reviews.
   const googleLink = getBestGoogleReviewUrl(selectedBusiness);
   const openAsk = () => {
-    setRequestReviewsData((prev) => ({
-      ...prev,
-      selectedBusiness: selectedBusiness?.id?.toString() || "",
-    }));
-    setShowRequestReviews(true);
+    setShowRequestReviews(true); // CHANGED (ask for review)
   };
 
   const funnel = requestFunnel(requestStats);
@@ -532,18 +490,13 @@ const DashboardPage = () => {
         }
         handleUpdateBusiness={handleUpdateBusiness}
       />
-      <RequestReviewsModal
-        showRequestReviews={showRequestReviews}
-        setShowRequestReviews={setShowRequestReviews}
-        requestReviewsData={requestReviewsData}
-        handleRequestReviewsChange={(e) =>
-          setRequestReviewsData((prev) => ({
-            ...prev,
-            [e.target.name]: e.target.value,
-          }))
-        }
-        handleRequestReviews={handleRequestReviews}
-        businesses={businesses}
+      {/* CHANGED (ask for review): the shared Ask form; refresh the request numbers after a send */}
+      <AskForReviewModal
+        isOpen={showRequestReviews}
+        onClose={() => setShowRequestReviews(false)}
+        token={token}
+        business={selectedBusiness}
+        onSent={() => fetchDashboardData()}
       />
     </div>
   );
