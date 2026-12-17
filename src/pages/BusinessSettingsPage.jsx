@@ -4,6 +4,7 @@ import { useBusiness } from '../context/BusinessContext'; // ADDED
 import axios from 'axios';
 import { toast } from 'sonner';
 import { buildUrl } from '../config/api';
+import { US_TIME_ZONES } from "../utils/timeZones"; // ADDED (sms quiet hours)
 
 const BusinessSettingsPage = () => {
   const { token } = useAuth();
@@ -21,6 +22,7 @@ const BusinessSettingsPage = () => {
     state: '',
     zipCode: '',
     googlePlaceId: '',
+    timeZone: '', // ADDED (sms quiet hours)
   });
 
   // Update form when selectedBusiness changes
@@ -36,6 +38,7 @@ const BusinessSettingsPage = () => {
         state: selectedBusiness.state || '',
         zipCode: selectedBusiness.zipCode || '',
         googlePlaceId: selectedBusiness.googlePlaceId || '',
+        timeZone: selectedBusiness.timeZone || '', // ADDED (sms quiet hours)
       });
     }
   }, [selectedBusiness]);
@@ -57,7 +60,7 @@ const BusinessSettingsPage = () => {
       setSaving(true);
       await axios.put(
         buildUrl(`/api/v1/businesses/${selectedBusiness.id}`),
-        formData,
+        { ...formData, timeZone: formData.timeZone || null }, // CHANGED (sms quiet hours): empty = leave unchanged
         { headers: { Authorization: `Bearer ${token}` } }
       );
       
@@ -65,7 +68,8 @@ const BusinessSettingsPage = () => {
       refreshBusinesses(); // Refresh context
     } catch (error) {
       console.error('Error updating business:', error);
-      toast.error('Failed to update business details');
+      // CHANGED (sms quiet hours): show the server's reason when it gives one
+      toast.error(error?.response?.data?.error || 'Failed to update business details');
     } finally {
       setSaving(false);
     }
@@ -380,6 +384,34 @@ const BusinessSettingsPage = () => {
             </div>
           </div>
 
+          {/* ADDED (sms quiet hours): texts go out 8 AM-8 PM in this zone */}
+          <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+            <h2 className="text-lg font-semibold text-gray-900 mb-1">Time zone</h2>
+            <p className="text-sm text-slate-500 mb-4">
+              Review request texts only go out 8 AM–8 PM in this time zone.
+            </p>
+            <label htmlFor="business-time-zone" className="block text-sm font-medium text-gray-700 mb-1">
+              Time zone
+            </label>
+            <select
+              id="business-time-zone"
+              name="timeZone"
+              value={formData.timeZone}
+              onChange={handleChange}
+              className="w-full min-h-[44px] px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+            >
+              <option value="">Not set (Mountain Time)</option>
+              {US_TIME_ZONES.map((z) => (
+                <option key={z.value} value={z.value}>
+                  {z.label}
+                </option>
+              ))}
+              {formData.timeZone && !US_TIME_ZONES.some((z) => z.value === formData.timeZone) && (
+                <option value={formData.timeZone}>{formData.timeZone}</option>
+              )}
+            </select>
+          </div>
+
           {/* Google Integration */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
             <h2 className="text-lg font-semibold text-gray-900 mb-4">Google Business Profile</h2>
@@ -426,6 +458,7 @@ const BusinessSettingsPage = () => {
                     state: selectedBusiness.state || '',
                     zipCode: selectedBusiness.zipCode || '',
                     googlePlaceId: selectedBusiness.googlePlaceId || '',
+                    timeZone: selectedBusiness.timeZone || '', // ADDED (sms quiet hours)
                   });
                 }
               }}
