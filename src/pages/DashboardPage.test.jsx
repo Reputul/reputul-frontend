@@ -75,11 +75,11 @@ describe("DashboardPage", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent("Replying to Dana");
   });
 
-  // ADDED (dashboard friendly style)
-  it("greets the user by first name and names the business", async () => {
+  // CHANGED (dashboard original style): the heading is the business name again
+  it("names the business in the heading", async () => {
     mockApi({ reviews: [{ id: 1, rating: 5, source: "google", createdAt: iso(2), syncedAt: iso(0.003) }] });
     renderPage();
-    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Hi Rj, here's how Torres Roofing is doing");
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Torres Roofing");
     expect(await screen.findByText(/Last 30 days · synced/)).toBeInTheDocument();
   });
 

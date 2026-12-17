@@ -48,7 +48,7 @@ const getBestGoogleReviewUrl = (business) => {
 };
 
 const DashboardPage = () => {
-  const { token, user } = useAuth(); // CHANGED (dashboard friendly style): user for the greeting
+  const { token } = useAuth(); // CHANGED (dashboard original style): no greeting, so no user
   const { selectedBusiness, businesses, refreshBusinesses } = useBusiness();
   const navigate = useNavigate();
 
@@ -264,9 +264,9 @@ const DashboardPage = () => {
   // CHANGED (dashboard redesign): skeleton tiles instead of a full-page spinner (DESIGN.md, Loading)
   if (!selectedBusiness && businesses.length > 0) {
     return (
-      <div className="min-h-screen bg-canvas font-nunito" aria-busy="true">
-        <div className="max-w-[1200px] mx-auto px-4 lg:px-8 py-6 lg:py-10 space-y-6">
-          <div className="h-14 w-72 bg-white rounded-[18px]" />
+      <div className="min-h-screen bg-slate-50" aria-busy="true">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+          <div className="h-8 w-64 bg-slate-200 rounded-lg animate-pulse" />
           <StatTilesSkeleton />
         </div>
       </div>
@@ -274,23 +274,23 @@ const DashboardPage = () => {
   }
 
   // 2. Empty State
-  // CHANGED (dashboard redesign): flat empty state, one primary action (DESIGN.md, Empty state)
+  // CHANGED (dashboard original style): the pre-redesign empty state look
   if (!selectedBusiness && businesses.length === 0) {
     return (
       <>
-        <div className="min-h-screen bg-canvas font-nunito flex items-center justify-center p-4">
-          <div className={`max-w-md w-full ${CARD} p-8 text-center`}>
-            <div className="w-14 h-14 rounded-[18px] border-[1.5px] border-rule-strong flex items-center justify-center mx-auto mb-4 text-ink">
-              <Plus size={26} strokeWidth={2} aria-hidden="true" />
+        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-white rounded-2xl shadow-xl border border-slate-100 p-10 text-center">
+            <div className="w-16 h-16 bg-purple-100 rounded-2xl flex items-center justify-center mx-auto mb-6 text-[#7d2ae8]">
+              <Plus size={32} aria-hidden="true" />
             </div>
-            <h1 className="text-[26px] font-extrabold text-ink mb-2">Let's add your business</h1>
-            <p className="text-base text-text-2 mb-6">
+            <h1 className="text-2xl font-bold text-slate-900 mb-2">Welcome to Reputul</h1>
+            <p className="text-slate-500 mb-8">
               Add your business to start asking for reviews. It takes about 10 minutes to get set up.
             </p>
             <button
               type="button"
               onClick={() => setShowAddBusiness(true)}
-              className={`${BTN_PRIMARY} w-full`}
+              className={`${BTN_PRIMARY} w-full py-3`}
             >
               Add your business
             </button>
@@ -375,17 +375,7 @@ const DashboardPage = () => {
   const loadingAny = reviewsLoading || requestStatsLoading;
   const sources = [...new Set(reviews.map((r) => sourceLabel(r.source)))].filter((s) => s !== "Added by you");
 
-  // ADDED (dashboard friendly style): greeting, logo and sync line from option A + B's heading
-  const firstName = (user?.name || "").trim().split(/\s+/)[0];
-  const logoUrl = typeof selectedBusiness?.logoUrl === "string" && selectedBusiness.logoUrl.startsWith("https://")
-    ? selectedBusiness.logoUrl
-    : null;
-  const businessInitials = (selectedBusiness.name || "")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
-    .join("");
+  // CHANGED (dashboard original style): business name as the title again, sync line under it (no greeting or logo)
   const subline = [
     `Last ${days} days`,
     stats.lastSynced
@@ -398,40 +388,35 @@ const DashboardPage = () => {
     .join(" · ");
 
   return (
-    <div className="min-h-screen bg-canvas font-nunito text-ink">
-      <div className="max-w-[1200px] mx-auto px-4 lg:px-8 py-6 lg:py-10 space-y-6">
-        {/* Header: logo, greeting, period and the one primary action */}
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div className="flex items-center gap-4 min-w-0">
-            <div className="w-[60px] h-[60px] rounded-[18px] bg-white border-[1.5px] border-rule-strong overflow-hidden flex items-center justify-center shrink-0">
-              {logoUrl ? (
-                <img src={logoUrl} alt={`${selectedBusiness.name} logo`} className="w-full h-full object-contain" />
-              ) : (
-                <span className="font-extrabold text-lg text-ink" aria-hidden="true">{businessInitials}</span>
-              )}
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-[24px] lg:text-[30px] leading-tight font-extrabold tracking-[-0.01em] text-ink">
-                {firstName ? `Hi ${firstName}, here's` : "Here's"} how {selectedBusiness.name} is doing
-              </h1>
-              <p className="text-base text-text-2 mt-1">{subline}</p>
-            </div>
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        {/* Header: business name, period and the one primary action */}
+        <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold text-slate-900">{selectedBusiness.name}</h1>
+            <p className="text-slate-500 text-sm flex items-center gap-2 mt-1">
+              <span
+                className={`w-2 h-2 rounded-full ${googleConnected ? "bg-green-500" : "bg-orange-500"}`}
+                aria-hidden="true"
+              />
+              {subline}
+            </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-3">
             <PeriodPicker value={days} onChange={setDays} />
             <button type="button" onClick={() => setShowAddBusiness(true)} className={BTN_OUTLINE}>
               Add business
             </button>
             <button type="button" onClick={openAsk} className={BTN_PRIMARY}>
-              <Send size={18} strokeWidth={2.2} aria-hidden="true" />
+              <Send size={16} aria-hidden="true" />
               Ask for a review
             </button>
           </div>
         </header>
 
         {reviewsError && (
-          <div role="alert" className={`${CARD} px-5 py-4 flex flex-wrap items-center gap-3 text-[15px] text-ink`}>
-            <AlertCircle size={20} strokeWidth={2} className="text-[#DC2626] shrink-0" aria-hidden="true" />
+          <div role="alert" className={`${CARD} px-5 py-4 flex flex-wrap items-center gap-3 text-sm text-slate-900`}>
+            <AlertCircle size={20} strokeWidth={2} className="text-red-500 shrink-0" aria-hidden="true" />
             <span className="flex-1">{reviewsError}</span>
             <button type="button" onClick={fetchReviews} className={BTN_OUTLINE}>
               Try again
@@ -478,7 +463,7 @@ const DashboardPage = () => {
 
         {/* Trends and breakdowns */}
         {!reviewsLoading && stats.totalReviews > 0 && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <ReviewsOverTime months={stats.months} />
             <RatingBreakdown
               distribution={stats.distribution}
@@ -489,7 +474,7 @@ const DashboardPage = () => {
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
           <RequestsCard
             funnel={funnel}
             loading={requestStatsLoading}
