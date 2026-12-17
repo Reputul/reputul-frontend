@@ -119,23 +119,15 @@ src/
 ### Styling Conventions
 
 <!-- CHANGED (design): the UI follows DESIGN.md ("Warm and rounded", chosen 2026-12-08); the old gradient conventions are kept below as legacy -->
-**Follow [DESIGN.md](DESIGN.md) for all new and changed UI.** It defines the tokens, components, page recipes, copy and do/don't list. The dashboard (`DashboardPage`, `components/dashboard/DashboardSections.jsx`) is the reference implementation. In short:
-- White cards with 20px radius and one soft shadow (`0 1px 2px rgb(31 27 46 / 0.06)`, no border) on a `#F6F4FB` canvas; `#EFECF6` hairlines between rows. Pill-shaped buttons, inputs and bars.
-- Nunito (`font-nunito`) for everything; numbers in weight 800 with `tabular-nums`. Sentence case. Friendly, plain copy ("Hi Rj, here's how Torres Roofing is doing").
-- One brand color, purple `#6D28D9`, for the page's one primary action; other buttons are white with a 1.5px `#DCD8E6` outline. Text in ink `#1F1B2E` and `#5B5670`.
-- Color only on small solid marks: amber `#F59E0B` stars, status dots, bars, icons. **Never a pale tint behind same-colored text or icons** (pastel avatars, pink alert boxes, light purple buttons). Status is a dot or icon plus a word.
-- No gradients, glass (`backdrop-blur`, `bg-white/x`), big shadows, hover scale/lift, or emoji in the UI. lucide-react icons at stroke 2.
-- Mobile first: 44px+ tap targets (48px primary), one column, 2 stat tiles on phones.
-
-#### Legacy conventions (existing code only; don't use for new work)
-These describe how most current pages are built. Migrate them toward DESIGN.md when you touch a page.
-- Gradient backgrounds: `from-slate-900 via-blue-900 to-indigo-900`
-- Card-based layouts with `rounded-xl shadow-sm border border-gray-100`
-- Hover effects and transitions: `hover:shadow-md transition-all duration-200`
-- Color system: Blue (primary), Green (success), Yellow (ratings), Purple (secondary)
-- Spacing: `p-6` for cards, `space-y-4` for form fields
-- Button styles: `bg-gradient-to-r from-primary-500 to-primary-600` with hover states
-- Form inputs: `border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500`
+<!-- CHANGED (dashboard original style): Rj moved the dashboard back to the app-wide look on 2026-12-16 -->
+**Follow [DESIGN.md](DESIGN.md) for all new and changed UI.** It describes the look the signed-in pages share. The dashboard (`DashboardPage`, `components/dashboard/DashboardSections.jsx`) is the reference implementation; reuse its `CARD`, `BTN_PRIMARY` and `BTN_OUTLINE` class strings. In short:
+- White cards `bg-white rounded-xl border border-slate-200 shadow-sm` on a `bg-slate-50` page; `border-slate-100` hairlines between rows; `p-6` inside cards, `gap-6` between them.
+- The system font. Headings `font-bold text-slate-900`, labels and metadata `text-slate-500`. Sentence case, plain copy.
+- One brand color, purple `#7d2ae8`, for the page's one primary action (`rounded-lg`, `shadow-lg shadow-purple-200`); other buttons are white with a `border-slate-200` border.
+- Stat tiles have a pastel icon chip (`bg-yellow-50` star, `bg-green-50` trend, `bg-purple-50` message). Yellow stars; status is a green or orange dot plus a word.
+- No new gradients, glass (`backdrop-blur`, `bg-white/x`), hover scale/lift, or emoji in the UI. lucide-react icons.
+- Mobile first: 44px+ tap targets, one column, 2 stat tiles on phones.
+- Customer-facing pages (`ReviewLinkPage`, `UnsubscribePage`) still use the older "warm and rounded" tokens and Nunito; see DESIGN.md section 8.
 
 ### Key Features
 
