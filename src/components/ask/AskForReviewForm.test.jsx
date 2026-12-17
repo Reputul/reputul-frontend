@@ -72,6 +72,7 @@ describe("AskForReviewForm", () => {
       deliveryMethod: "SMS",
       smsConsent: true,
       sendAt: null,
+      timeZone: expect.any(String), // ADDED (sms quiet hours): the browser's zone
     });
     expect(onSent).toHaveBeenCalled();
   });
@@ -191,6 +192,64 @@ describe("AskForReviewForm", () => {
     axios.post.mockImplementation(() => Promise.reject(new Error("offline")));
     renderForm();
     expect(await screen.findByText("A text from Torres Roofing with your review link.")).toBeInTheDocument();
+  });
+});
+
+// ADDED (sms quiet hours)
+describe("AskForReviewForm after hours", () => {
+  const resumeAt = new Date(Date.now() + 10 * 3600000).toISOString();
+  const NIGHT = { ...PREVIEW, timeZone: "America/Denver", allowedHours: "8 AM–8 PM", textsAllowedNow: false, textsResumeAt: resumeAt };
+  afterEach(() => vi.clearAllMocks());
+
+  const askCalls = () => axios.post.mock.calls.filter(([url]) => url.endsWith("/review-requests/ask"));
+
+  it("says texts wait for 8 AM and schedules instead of sending", async () => {
+    axios.post.mockImplementation((url, body) =>
+      url.endsWith("/ask/preview")
+        ? Promise.resolve({ data: NIGHT })
+        : Promise.resolve({ data: { status: "SCHEDULED", customerName: "Mike", sendAt: body.sendAt, channels: [] } })
+    );
+    renderForm();
+    type("Customer's name", "Mike");
+    type("Mobile number", "3035550100");
+    fireEvent.click(screen.getByLabelText(/agreed to get a text/));
+
+    expect(await screen.findByRole("note")).toHaveTextContent("Texts only go out 8 AM–8 PM your customer's time");
+    const button = screen.getByRole("button", { name: /^Schedule for (today|tomorrow) at/ });
+    fireEvent.click(button);
+
+    await waitFor(() => expect(askCalls()).toHaveLength(1));
+    expect(askCalls()[0][1].sendAt).toBe(resumeAt);
+    expect(await screen.findByText(/^Scheduled\. Mike gets it by text/)).toBeInTheDocument();
+  });
+
+  it("email isn't held back", async () => {
+    axios.post.mockImplementation((url) =>
+      url.endsWith("/ask/preview") ? Promise.resolve({ data: NIGHT }) : Promise.resolve({ data: {} })
+    );
+    renderForm();
+    fireEvent.click(screen.getByRole("radio", { name: "Email" }));
+    await waitFor(() => expect(axios.post).toHaveBeenCalled());
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send now" })).toBeInTheDocument();
+  });
+
+  it("shows the server's note when it moved a scheduled text", async () => {
+    axios.post.mockImplementation((url, body) =>
+      url.endsWith("/ask/preview")
+        ? Promise.resolve({ data: PREVIEW })
+        : Promise.resolve({
+            data: { status: "SCHEDULED", customerName: "Mike", sendAt: body.sendAt, channels: [],
+              note: "Texts can only go out 8 AM–8 PM your customer's time. It's set for tomorrow at 8:00 AM." },
+          })
+    );
+    renderForm();
+    type("Customer's name", "Mike");
+    type("Mobile number", "3035550100");
+    fireEvent.click(screen.getByLabelText(/agreed to get a text/));
+    fireEvent.click(screen.getByRole("radio", { name: "In 2 hours" }));
+    fireEvent.click(screen.getByRole("button", { name: "Schedule" }));
+    expect(await screen.findByText(/It's set for tomorrow at 8:00 AM\./)).toBeInTheDocument();
   });
 });
 

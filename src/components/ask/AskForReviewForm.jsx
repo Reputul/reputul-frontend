@@ -9,6 +9,7 @@ import UpgradePrompt from "../plan/UpgradePrompt";
 import { getPlanLimitError, notifyPlanChanged } from "../../api/planApi";
 import { askForReview, previewAsk, askErrorMessage } from "../../api/askApi";
 import { WHEN_OPTIONS, sendAtFor, formatSendTime, localInputValue, channelWords } from "./sendTimes";
+import { browserTimeZone } from "../../utils/timeZones"; // ADDED (sms quiet hours)
 
 const METHODS = [
   { value: "SMS", label: "Text", Icon: MessageSquare },
@@ -75,6 +76,11 @@ const AskForReviewForm = ({ token, business, onDone, onSent, autoFocus = true })
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
+  // ADDED (sms quiet hours): texts only go out 8 AM-8 PM the customer's time; "now" becomes "at 8 AM"
+  const textsPaused = texting && preview?.textsAllowedNow === false && preview?.textsResumeAt;
+  const resumeAt = textsPaused ? new Date(preview.textsResumeAt) : null;
+  const sendTime = () => (when === "now" && resumeAt ? resumeAt : sendAtFor(when, customTime));
+
   const validate = () => {
     if (!form.name.trim()) return "Add the customer's name.";
     if (texting && !form.phone.trim()) return "Add a mobile number to send a text.";
@@ -82,7 +88,7 @@ const AskForReviewForm = ({ token, business, onDone, onSent, autoFocus = true })
     if (emailing && !form.email.trim()) return "Add an email address to send an email.";
     if (emailing && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return "Check the email address.";
     if (texting && !form.consent) return `Check the box to confirm ${firstName(form.name)} agreed to get a text.`;
-    const at = sendAtFor(when, customTime);
+    const at = sendTime(); // CHANGED (sms quiet hours)
     if (at === undefined) return "Pick a date and time to send it.";
     if (at && at.getTime() < Date.now() + 60 * 1000) return "Pick a time in the future, or send it now.";
     return "";
@@ -98,7 +104,7 @@ const AskForReviewForm = ({ token, business, onDone, onSent, autoFocus = true })
     }
     setError("");
     setSubmitting(true);
-    const at = sendAtFor(when, customTime);
+    const at = sendTime(); // CHANGED (sms quiet hours)
     try {
       const data = await askForReview(token, {
         businessId: business.id,
@@ -108,6 +114,7 @@ const AskForReviewForm = ({ token, business, onDone, onSent, autoFocus = true })
         deliveryMethod: method,
         smsConsent: texting && form.consent,
         sendAt: at ? at.toISOString() : null,
+        timeZone: browserTimeZone(), // ADDED (sms quiet hours): saved on the business if it has none
       });
       setResult(data);
       if (data?.status !== "SCHEDULED") notifyPlanChanged();
@@ -149,6 +156,7 @@ const AskForReviewForm = ({ token, business, onDone, onSent, autoFocus = true })
                 If they don't leave a review, we'll follow up for you.
               </p>
             )}
+            {result.note && <p className="text-sm text-slate-700 mt-1">{result.note}</p>}
             {result.status === "SCHEDULED" && (
               <p className="text-sm text-slate-500 mt-1">You can cancel it on the Review Requests page.</p>
             )}
@@ -323,6 +331,16 @@ const AskForReviewForm = ({ token, business, onDone, onSent, autoFocus = true })
             Sends {formatSendTime(at)}.
           </p>
         )}
+        {/* ADDED (sms quiet hours) */}
+        {textsPaused && when === "now" && (
+          <div role="note" className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
+            <Clock size={18} className="text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+            <p className="text-sm text-slate-900">
+              Texts only go out {preview.allowedHours || "8 AM–8 PM"} your customer's time, so this one will go{" "}
+              {formatSendTime(resumeAt)}.{method === "BOTH" ? " The email will go with it." : ""}
+            </p>
+          </div>
+        )}
       </fieldset>
 
       {/* What the customer gets */}
@@ -378,7 +396,14 @@ const AskForReviewForm = ({ token, business, onDone, onSent, autoFocus = true })
           </button>
         )}
         <button type="submit" disabled={submitting} className={`${BTN_PRIMARY} disabled:opacity-60 ${FOCUS}`}>
-          {submitting ? (when === "now" ? "Sending…" : "Scheduling…") : when === "now" ? "Send now" : "Schedule"}
+          {/* CHANGED (sms quiet hours): after hours, "Send now" becomes "Schedule for 8:00 AM" */}
+          {submitting
+            ? when === "now" && !resumeAt ? "Sending…" : "Scheduling…"
+            : when === "now"
+              ? resumeAt
+                ? `Schedule for ${formatSendTime(resumeAt)}`
+                : "Send now"
+              : "Schedule"}
         </button>
       </div>
     </form>
