@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { X, Download, Loader2, Palette, Type, Image as ImageIcon } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import PlatformIcon from './PlatformIcon';
+import InlineError from './common/InlineError'; // ADDED (popups)
 
 /**
  * Social Share Modal - Generate beautiful images from reviews
@@ -10,6 +11,7 @@ import PlatformIcon from './PlatformIcon';
 const SocialShareModal = ({ review, isOpen, onClose, businessName }) => {
   const previewRef = useRef(null);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [downloadError, setDownloadError] = useState(''); // ADDED (popups): shown above the download button
   const [selectedTemplate, setSelectedTemplate] = useState('gradient');
   const [selectedSize, setSelectedSize] = useState('instagram-square');
   const [showLogo, setShowLogo] = useState(true);
@@ -51,6 +53,7 @@ const SocialShareModal = ({ review, isOpen, onClose, businessName }) => {
 
   // Download image
   const handleDownload = async () => {
+    setDownloadError(''); // ADDED (popups)
     if (!previewRef.current) return;
 
     setIsGenerating(true);
@@ -67,7 +70,7 @@ const SocialShareModal = ({ review, isOpen, onClose, businessName }) => {
       link.click();
     } catch (err) {
       console.error('Failed to generate image:', err);
-      alert('Failed to generate image. Please try again.');
+      setDownloadError("Couldn't make the image. Try again."); // CHANGED (popups): inline instead of a browser alert
     } finally {
       setIsGenerating(false);
     }
@@ -379,6 +382,7 @@ const SocialShareModal = ({ review, isOpen, onClose, businessName }) => {
                 </div>
               </div>
 
+              <InlineError message={downloadError} onDismiss={() => setDownloadError('')} className="mt-6" /> {/* ADDED (popups) */}
               {/* Download Buttons */}
               <div className="mt-6 flex gap-3">
                 <button

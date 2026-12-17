@@ -4,6 +4,9 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { buildUrl, API_ENDPOINTS } from '../config/api';
+// ADDED (popups)
+import InlineError from '../components/common/InlineError';
+import { friendlyError } from '../utils/friendlyError';
 
 
 const ProfilePage = () => {
@@ -17,6 +20,7 @@ const ProfilePage = () => {
   const [updating, setUpdating] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [exportError, setExportError] = useState(''); // ADDED (popups): shown under the export button
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [passwordStrength, setPasswordStrength] = useState(0);
@@ -137,6 +141,7 @@ const ProfilePage = () => {
   };
 
   const handleExportData = async () => {
+    setExportError(''); // ADDED (popups)
     try {
       const response = await axios.get(buildUrl('/api/v1/users/export'), {
         headers: { Authorization: `Bearer ${token}` },
@@ -153,7 +158,8 @@ const ProfilePage = () => {
       window.URL.revokeObjectURL(url);
     } catch (err) {
       console.error('Error exporting data:', err);
-      alert('Failed to export data');
+      // CHANGED (popups): inline under the button instead of a browser alert
+      setExportError(friendlyError(err, "Couldn't download your data right now. Try again later."));
     }
   };
 
@@ -703,6 +709,7 @@ const ProfilePage = () => {
                         >
                           Download Data Export
                         </button>
+                        <InlineError message={exportError} className="mt-3" /> {/* ADDED (popups) */}
                       </div>
                     </div>
                   </div>

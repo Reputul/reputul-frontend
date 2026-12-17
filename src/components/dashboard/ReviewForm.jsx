@@ -1,18 +1,24 @@
 import React, { useState, useCallback } from 'react';
 import axios from 'axios';
 import { buildUrl, API_ENDPOINTS } from '../../config/api';
+// ADDED (popups)
+import { toast } from 'sonner';
+import InlineError from '../common/InlineError';
+import { friendlyError } from '../../utils/friendlyError';
 
 const ReviewForm = React.memo(({ businessId, token, fetchBusinesses, fetchMetrics }) => {
   const [localRating, setLocalRating] = useState("");
   const [localComment, setLocalComment] = useState("");
+  const [formError, setFormError] = useState(""); // ADDED (popups)
 
   const handleSubmit = useCallback(
     async (e) => {
       e.preventDefault();
       if (!localRating || !localComment) {
-        alert("Please fill in both rating and comment");
+        setFormError("Pick a rating and write a comment."); // CHANGED (popups): inline instead of a browser alert
         return;
       }
+      setFormError("");
 
       try {
         await axios.post(
@@ -23,12 +29,12 @@ const ReviewForm = React.memo(({ businessId, token, fetchBusinesses, fetchMetric
 
         setLocalRating("");
         setLocalComment("");
-        alert("Review added successfully!");
+        toast.success("Review added"); // CHANGED (popups): toast instead of a browser alert
         fetchBusinesses();
         fetchMetrics();
       } catch (err) {
         console.error("Error submitting review:", err);
-        alert("Failed to add review");
+        setFormError(friendlyError(err, "Couldn't add this review. Try again.")); // CHANGED (popups)
       }
     },
     [businessId, localRating, localComment, token, fetchBusinesses, fetchMetrics]
@@ -74,6 +80,7 @@ const ReviewForm = React.memo(({ businessId, token, fetchBusinesses, fetchMetric
             Add Review
           </button>
         </div>
+        <InlineError message={formError} className="mt-2" /> {/* ADDED (popups) */}
       </form>
     </div>
   );

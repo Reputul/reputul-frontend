@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useBusiness } from '../context/BusinessContext'; // ADDED
 import axios from 'axios';
 import { toast } from 'sonner';
+import { useConfirm } from '../components/common/ConfirmDialog'; // ADDED (popups)
 import { buildUrl } from '../config/api';
 import { US_TIME_ZONES } from "../utils/timeZones"; // ADDED (sms quiet hours)
 
@@ -118,13 +119,21 @@ const BusinessSettingsPage = () => {
     }
   };
 
+  const [askConfirm, confirmDialog] = useConfirm(); // ADDED (popups)
+
   const handleRemoveLogo = async () => {
     if (!selectedBusiness) {
       toast.error('No business selected');
       return;
     }
 
-    const confirmed = window.confirm('Remove your business logo?');
+    // CHANGED (popups): ConfirmDialog instead of a browser confirm
+    const confirmed = await askConfirm({
+      title: 'Remove your logo?',
+      message: 'Your emails and review page will show your business name instead until you upload a new one.',
+      confirmLabel: 'Remove logo',
+      tone: 'danger',
+    });
     if (!confirmed) return;
 
     try {
@@ -133,7 +142,7 @@ const BusinessSettingsPage = () => {
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
-      toast.success('Logo removed successfully');
+      toast.success('Logo removed'); // CHANGED (popups): plain copy
       refreshBusinesses();
     } catch (error) {
       console.error('Error removing logo:', error);
@@ -489,6 +498,7 @@ const BusinessSettingsPage = () => {
           </div>
         </div>
       </div>
+      {confirmDialog /* ADDED (popups) */}
     </div>
   );
 };

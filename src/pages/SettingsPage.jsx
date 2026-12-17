@@ -14,6 +14,7 @@ import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSo
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { toast } from "sonner";
+import { useConfirm } from "../components/common/ConfirmDialog"; // ADDED (popups)
 import axios from "axios";
 import { useAuth } from "../context/AuthContext";
 import { useBusiness } from "../context/BusinessContext";
@@ -219,6 +220,7 @@ const SettingsPage = () => {
   
   const [showAddAccounts, setShowAddAccounts] = useState(false);
   const [connectedPlatforms, setConnectedPlatforms] = useState([]);
+  const [askConfirm, confirmDialog] = useConfirm(); // ADDED (popups)
   const [loading, setLoading] = useState(true);
   const [showInfoTooltip, setShowInfoTooltip] = useState(false);
   const [savingLinks, setSavingLinks] = useState(false);
@@ -338,9 +340,17 @@ const SettingsPage = () => {
   };
 
   const handleDisconnect = async (platformId) => {
-    if (!window.confirm("Are you sure you want to disconnect this platform?")) {
-      return;
-    }
+    // CHANGED (popups): ConfirmDialog instead of a browser confirm; names the platform
+    const PLATFORM_NAMES = { GOOGLE_MY_BUSINESS: "Google Business Profile", FACEBOOK: "Facebook", YELP: "Yelp", TRUSTPILOT: "Trustpilot" };
+    const raw = connectedPlatforms.find((p) => p.id === platformId)?.platform;
+    const platformName = PLATFORM_NAMES[raw] || raw || "this platform";
+    const ok = await askConfirm({
+      title: `Disconnect ${platformName}?`,
+      message: `Reputul stops syncing new ${platformName} reviews. Reviews you already have stay in Reputul.`,
+      confirmLabel: "Disconnect",
+      tone: "danger",
+    });
+    if (!ok) return;
 
     try {
       await axios.delete(
@@ -620,6 +630,7 @@ const SettingsPage = () => {
         connectedPlatforms={connectedPlatformIds}
         onConnect={handleConnect}
       />
+      {confirmDialog /* ADDED (popups) */}
     </div>
   );
 };

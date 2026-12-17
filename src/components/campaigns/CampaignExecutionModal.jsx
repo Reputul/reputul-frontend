@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import axios from 'axios';
 import { useAuth } from '../../context/AuthContext';
 import { toast } from 'sonner';
+import { useConfirm } from '../common/ConfirmDialog'; // ADDED (popups)
 import { buildUrl } from '../../config/api';
 import ModalPortal from '../common/ModalPortal'; 
 
@@ -14,18 +15,24 @@ const CampaignExecutionModal = ({ executions, onClose, onRefresh }) => {
   const [filterStatus, setFilterStatus] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(false);
+  const [askConfirm, confirmDialog] = useConfirm(); // ADDED (popups)
 
   const handleStopExecution = async (executionId) => {
-    if (!window.confirm('Are you sure you want to stop this campaign?')) {
-      return;
-    }
+    // CHANGED (popups): ConfirmDialog instead of a browser confirm
+    const name = executions?.find((e) => e.id === executionId)?.customerName;
+    const ok = await askConfirm({
+      title: name ? `Stop the campaign for ${name}?` : 'Stop this campaign?',
+      message: "No more messages in this campaign go out to them. Messages already sent stay sent.",
+      confirmLabel: 'Stop campaign',
+    });
+    if (!ok) return;
 
     setLoading(true);
     try {
       await axios.post(buildUrl(`/api/campaigns/executions/${executionId}/stop`), {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      toast.success('Campaign stopped successfully');
+      toast.success('Campaign stopped'); // CHANGED (popups): plain copy
       onRefresh();
     } catch (error) {
       console.error('Error stopping campaign:', error);
@@ -40,16 +47,23 @@ const CampaignExecutionModal = ({ executions, onClose, onRefresh }) => {
   }
 
   const handleCancelExecution = async (executionId) => {
-    if (!window.confirm('Are you sure you want to cancel this campaign? This cannot be undone.')) {
-      return;
-    }
+    // CHANGED (popups): ConfirmDialog instead of a browser confirm
+    const name = executions?.find((e) => e.id === executionId)?.customerName;
+    const ok = await askConfirm({
+      title: name ? `Cancel the campaign for ${name}?` : 'Cancel this campaign?',
+      message: "No more messages in this campaign go out to them, and it can't be restarted.",
+      confirmLabel: 'Cancel campaign',
+      cancelLabel: 'Keep it running',
+      tone: 'danger',
+    });
+    if (!ok) return;
 
     setLoading(true);
     try {
       await axios.post(buildUrl(`/api/campaigns/executions/${executionId}/cancel`), {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      toast.success('Campaign cancelled successfully');
+      toast.success('Campaign cancelled'); // CHANGED (popups): plain copy
       onRefresh();
     } catch (error) {
       console.error('Error cancelling campaign:', error);
@@ -255,6 +269,7 @@ const CampaignExecutionModal = ({ executions, onClose, onRefresh }) => {
           </div>
         </div>
       </div>
+      {confirmDialog /* ADDED (popups) */}
     </ModalPortal>
   );
 };

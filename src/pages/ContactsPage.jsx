@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNavigate, Link } from 'react-router-dom';
 import ImportModal from '../components/contacts/ImportModal';
 import { ContactDetailsModal, ContactFormModal } from '../components/contacts/ContactModals';
+import { useConfirm } from '../components/common/ConfirmDialog'; // ADDED (popups)
 
 const ContactsPage = () => {
   const { token } = useAuth();
@@ -20,6 +21,7 @@ const ContactsPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [askConfirm, confirmDialog] = useConfirm(); // ADDED (popups)
   
   // Search and filter state
   const [searchQuery, setSearchQuery] = useState('');
@@ -178,9 +180,15 @@ const ContactsPage = () => {
     try {
       switch (action) {
         case 'delete':
-          if (window.confirm(`Are you sure you want to delete ${ids.length} contacts?`)) {
+          // CHANGED (popups): ConfirmDialog instead of a browser confirm; plain success copy
+          if (await askConfirm({
+            title: `Delete ${ids.length} ${ids.length === 1 ? 'contact' : 'contacts'}?`,
+            message: "They'll be removed from your contact list. This can't be undone.",
+            confirmLabel: `Delete ${ids.length === 1 ? 'contact' : 'contacts'}`,
+            tone: 'danger',
+          })) {
             await contactsApi.bulkDelete(ids);
-            setSuccess(`${ids.length} contacts deleted successfully!`);
+            setSuccess(`Deleted ${ids.length} ${ids.length === 1 ? 'contact' : 'contacts'}.`);
             setSelectedContacts(new Set());
             setShowBulkActions(false);
             loadContacts();
@@ -288,13 +296,18 @@ const ContactsPage = () => {
   
   // Handle delete contact
   const handleDeleteContact = async (contact) => {
-    if (!window.confirm(`Are you sure you want to delete ${contact.name}?`)) {
-      return;
-    }
+    // CHANGED (popups): ConfirmDialog instead of a browser confirm; plain success copy
+    const ok = await askConfirm({
+      title: `Delete ${contact.name}?`,
+      message: "They'll be removed from your contact list. This can't be undone.",
+      confirmLabel: 'Delete contact',
+      tone: 'danger',
+    });
+    if (!ok) return;
     
     try {
       await contactsApi.deleteContact(contact.id);
-      setSuccess('Contact deleted successfully!');
+      setSuccess(`Deleted ${contact.name}.`);
       setShowDetailsModal(false);
       loadContacts();
       loadContactStats();
@@ -1051,6 +1064,7 @@ const ContactsPage = () => {
         availableTags={availableTags}
         isEditing={true}
       />
+      {confirmDialog /* ADDED (popups) */}
     </div>
   );
 };
