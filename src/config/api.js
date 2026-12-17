@@ -53,6 +53,11 @@ const API_CONFIG = {
       STATS: "/api/v1/review-requests/stats",
       VALIDATE_PHONE: "/api/v1/review-requests/validate-phone",
       BY_ID: (id) => `/api/v1/review-requests/${id}`,
+      // ADDED (ask for review): one form for text, email or both, now or later
+      ASK: "/api/v1/review-requests/ask",
+      ASK_PREVIEW: "/api/v1/review-requests/ask/preview",
+      SCHEDULED: "/api/v1/review-requests/scheduled",
+      SCHEDULED_BY_ID: (id) => `/api/v1/review-requests/scheduled/${id}`,
     },
     CUSTOMERS: {
       LIST: "/api/v1/customers",

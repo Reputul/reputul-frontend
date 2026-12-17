@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom"; // CHANGED (ask for review): ?ask=1 opens the Ask form
 import { API_ENDPOINTS, buildUrl } from "../config/api";
 // ADDED (service dates)
 import { todayDateOnly } from "../utils/dates";
@@ -9,6 +9,10 @@ import { useBusiness } from "../context/BusinessContext";
 // ADDED (plan limits)
 import { getPlanLimitError, notifyPlanChanged } from "../api/planApi";
 import UpgradePrompt from "../components/plan/UpgradePrompt";
+// ADDED (ask for review): one form for text, email or both, now or later; and the list of scheduled requests
+import AskForReviewModal from "../components/ask/AskForReviewModal";
+import ScheduledRequests from "../components/ask/ScheduledRequests";
+import { BTN_PRIMARY, BTN_OUTLINE } from "../components/dashboard/DashboardSections";
 
 const ReviewRequestsPage = () => {
   const navigate = useNavigate();
@@ -16,6 +20,10 @@ const ReviewRequestsPage = () => {
   const [templates, setTemplates] = useState([]);
   const { token } = useAuth();
   const { selectedBusiness } = useBusiness();
+  // ADDED (ask for review)
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [showAsk, setShowAsk] = useState(false);
+  const [scheduledRefresh, setScheduledRefresh] = useState(0);
   const [reviewRequests, setReviewRequests] = useState([]);
   const [stats, setStats] = useState({});
   const [selectedCustomers, setSelectedCustomers] = useState([]);
@@ -446,10 +454,32 @@ const ReviewRequestsPage = () => {
     (request) => filterStatus === "ALL" || request.status === filterStatus
   );
 
+  // ADDED (ask for review): the bottom-tab "Ask" button links here with ?ask=1, which opens the Ask form
+  useEffect(() => {
+    if (searchParams.get("ask") === "1") {
+      setShowAsk(true);
+      const next = new URLSearchParams(searchParams);
+      next.delete("ask");
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  const openAsk = () => {
+    setShowSendModal(false);
+    setShowAsk(true);
+  };
+
+  const handleAskSent = () => {
+    setScheduledRefresh((n) => n + 1);
+    fetchReviewRequests();
+    fetchStats();
+  };
+
   // NEW: Open modal with appropriate tab based on customer count
   const handleOpenSendModal = () => {
     if (customers.length === 0) {
-      setSendModalTab("quick");
+      openAsk(); // CHANGED (ask for review): no saved customers yet, so ask one customer with the shared form
+      return;
     } else {
       setSendModalTab("customers");
     }
@@ -528,6 +558,14 @@ const ReviewRequestsPage = () => {
         </div>
       )}
 
+      {/* ADDED (ask for review): requests set to go out later, with Cancel */}
+      <ScheduledRequests
+        token={token}
+        businessId={selectedBusiness.id}
+        refreshKey={scheduledRefresh}
+        className="mb-6"
+      />
+
       {/* Stats Dashboard */}
       <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
         <div className="bg-white p-6 rounded-lg shadow border">
@@ -602,26 +640,26 @@ const ReviewRequestsPage = () => {
       </div>
 
       {/* Action Buttons */}
-      <div className="flex gap-4 mb-6">
-        <button
-          onClick={handleOpenSendModal}
-          className="bg-primary-500 hover:bg-primary-600 text-white px-6 py-3 rounded-lg font-semibold flex items-center gap-2"
-        >
-          <span>🚀</span>
-          Send Review Requests
+      {/* CHANGED (ask for review): "Ask for a review" (one customer, text/email/both, now or later) is the main
+          action; the old modal stays for sending to several saved customers at once */}
+      <div className="flex flex-wrap gap-4 mb-6">
+        <button type="button" onClick={openAsk} className={BTN_PRIMARY}>
+          Ask for a review
+        </button>
+        <button type="button" onClick={handleOpenSendModal} className={BTN_OUTLINE}>
+          Send to saved customers
         </button>
 
         <button
           onClick={() => setShowHistoryModal(true)}
-          className="bg-gray-600 hover:bg-gray-700 text-white px-6 py-3 rounded-lg font-semibold flex items-center gap-2"
+          className={BTN_OUTLINE} // CHANGED (ask for review): match the buttons beside it (DESIGN.md)
         >
-          <span>📋</span>
-          View History
+          View history
         </button>
 
         <button
           onClick={() => navigate("/settings")}
-          className="bg-gray-600 hover:bg-gray-700 text-white px-6 py-3 rounded-lg font-semibold flex items-center gap-2"
+          className={`${BTN_OUTLINE} inline-flex items-center gap-2`} // CHANGED (ask for review): match the buttons beside it
         >
           <svg
             className="w-5 h-5"
@@ -636,7 +674,7 @@ const ReviewRequestsPage = () => {
               d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
             />
           </svg>
-          Platform Setup
+          Platform setup
         </button>
       </div>
 
@@ -799,7 +837,7 @@ const ReviewRequestsPage = () => {
             {/* Tab Navigation */}
             <div className="flex border-b border-gray-200 mb-6">
               <button
-                onClick={() => setSendModalTab("quick")}
+                onClick={openAsk} // CHANGED (ask for review): one-off sends use the shared Ask form
                 className={`px-6 py-3 font-medium text-sm border-b-2 transition-colors ${
                   sendModalTab === "quick"
                     ? "border-primary-500 text-primary-600"
@@ -1196,7 +1234,7 @@ const ReviewRequestsPage = () => {
                         <p className="text-xs text-gray-500">
                           Or use the{" "}
                           <button
-                            onClick={() => setSendModalTab("quick")}
+                            onClick={openAsk} // CHANGED (ask for review)
                             className="text-primary-600 hover:underline font-medium"
                           >
                             Quick Send
@@ -1493,6 +1531,14 @@ const ReviewRequestsPage = () => {
           </div>
         </div>
       )}
+      {/* ADDED (ask for review) */}
+      <AskForReviewModal
+        isOpen={showAsk}
+        onClose={() => setShowAsk(false)}
+        token={token}
+        business={selectedBusiness}
+        onSent={handleAskSent}
+      />
     </div>
   );
 };

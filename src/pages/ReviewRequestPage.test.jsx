@@ -1,8 +1,8 @@
-// ADDED (sms consent): Quick Send by text needs the customer's permission
+// CHANGED (ask for review): one-off sends moved from the old Quick Send tab to the shared Ask form; these tests
+// cover how the page opens it. The form itself is tested in components/ask/AskForReviewForm.test.jsx.
 import React from "react";
-import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
 import { vi } from "vitest";
 import axios from "axios";
 import ReviewRequestsPage from "./ReviewRequestPage";
@@ -13,63 +13,55 @@ vi.mock("../context/BusinessContext", () => ({
   useBusiness: () => ({ selectedBusiness: { id: 10, name: "Acme Roofing" } }),
 }));
 
-const renderPage = () =>
+const ShowSearch = () => <div data-testid="search">{useLocation().search}</div>;
+
+const renderPage = (path = "/review-requests") =>
   render(
-    <MemoryRouter>
-      <ReviewRequestsPage />
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route
+          path="/review-requests"
+          element={
+            <>
+              <ReviewRequestsPage />
+              <ShowSearch />
+            </>
+          }
+        />
+      </Routes>
     </MemoryRouter>
   );
 
-async function openQuickSendBySms() {
-  await userEvent.click(await screen.findByRole("button", { name: /send review requests/i }));
-  await userEvent.click(screen.getByRole("radio", { name: /sms/i }));
-  await userEvent.type(screen.getByPlaceholderText("John Smith"), "Sam Lee");
-  await userEvent.type(screen.getByPlaceholderText("+1 (555) 123-4567"), "3035550100");
-  await userEvent.click(screen.getByLabelText(/save as a customer/i)); // send without creating a customer first
-}
-
-describe("ReviewRequestPage quick send by SMS", () => {
+describe("ReviewRequestPage asking for a review", () => {
   beforeEach(() => {
     axios.get.mockResolvedValue({ data: [] });
+    axios.post.mockResolvedValue({ data: { smsText: "Hi", smsSegments: 1 } });
   });
   afterEach(() => vi.clearAllMocks());
 
-  it("asks for the customer's consent before texting", async () => {
+  it("opens the Ask form from the main button", async () => {
     renderPage();
-    await openQuickSendBySms();
-
-    expect(screen.getByLabelText(/agreed to get texts from acme roofing/i)).not.toBeChecked();
-    await userEvent.click(screen.getByRole("button", { name: /send sms now/i }));
-
-    expect(await screen.findByText(/confirm this customer agreed to get texts/i)).toBeInTheDocument();
-    expect(axios.post).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Ask for a review" }));
+    expect(screen.getByRole("dialog", { name: "Ask for a review" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Both" })).toBeInTheDocument();
   });
 
-  it("sends the consent with the request once it is confirmed", async () => {
-    axios.post.mockResolvedValue({ data: { status: "SENT" } });
-    renderPage();
-    await openQuickSendBySms();
-
-    await userEvent.click(screen.getByLabelText(/agreed to get texts/i));
-    await userEvent.click(screen.getByRole("button", { name: /send sms now/i }));
-
-    expect(axios.post).toHaveBeenCalledWith(
-      expect.stringContaining("/api/v1/review-requests/send-direct"),
-      expect.objectContaining({ deliveryMethod: "SMS", customerPhone: "3035550100", smsConsent: true }),
-      expect.anything()
-    );
+  it("opens the Ask form straight away from the Ask tab (?ask=1), then drops the flag", async () => {
+    renderPage("/review-requests?ask=1");
+    expect(await screen.findByRole("dialog", { name: "Ask for a review" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("search")).toHaveTextContent(""));
   });
 
-  it("shows the server's reason when the text can't be sent", async () => {
-    axios.post.mockResolvedValue({
-      data: { status: "FAILED", errorMessage: "SMS not allowed: Customer not eligible for SMS: opted out" },
-    });
+  it("with no saved customers, 'Send to saved customers' opens the Ask form", async () => {
     renderPage();
-    await openQuickSendBySms();
+    fireEvent.click(await screen.findByRole("button", { name: "Send to saved customers" }));
+    expect(screen.getByRole("dialog", { name: "Ask for a review" })).toBeInTheDocument();
+  });
 
-    await userEvent.click(screen.getByLabelText(/agreed to get texts/i));
-    await userEvent.click(screen.getByRole("button", { name: /send sms now/i }));
-
-    expect(await screen.findByText(/opted out/i)).toBeInTheDocument();
+  it("Escape closes the form", async () => {
+    renderPage("/review-requests?ask=1");
+    await screen.findByRole("dialog");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
