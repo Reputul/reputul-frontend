@@ -6,6 +6,11 @@ import { useNavigate } from "react-router-dom";
 import { getPlanLimitError, notifyPlanChanged } from "../api/planApi";
 import { buildUrl } from "../config/api";
 
+// ADDED (STOP lock): the customer replied STOP, so only they can turn texts back on (the server refuses too).
+// Opt-outs that staff recorded can still be undone. No recorded method counts as a STOP.
+const hasRepliedStop = (customer) =>
+  !!customer?.smsOptOut && (!customer.smsOptOutMethod || customer.smsOptOutMethod === "STOP_REPLY");
+
 const CustomerManagementPage = () => {
   const { token } = useAuth();
   const navigate = useNavigate();
@@ -1302,9 +1307,11 @@ const CustomerManagementPage = () => {
               </div>
 
               <div className="space-y-3">
-                <p className="text-sm text-gray-700">
-                  Update SMS consent for review request notifications:
-                </p>
+                {!hasRepliedStop(showSmsConsentModal) && ( // CHANGED (STOP lock)
+                  <p className="text-sm text-gray-700">
+                    Update SMS consent for review request notifications:
+                  </p>
+                )}
 
                 {!showSmsConsentModal.smsOptIn &&
                   !showSmsConsentModal.smsOptOut && (
@@ -1330,11 +1337,19 @@ const CustomerManagementPage = () => {
                     </button>
                   )}
 
-                {showSmsConsentModal.smsOptOut && (
+                {/* ADDED (STOP lock): no button to undo a STOP */}
+                {hasRepliedStop(showSmsConsentModal) && (
+                  <p className="text-sm text-slate-900">
+                    {showSmsConsentModal.name} replied STOP, so you can't turn texts back on. They can do it by
+                    texting START to the number your texts come from.
+                  </p>
+                )}
+
+                {/* CHANGED (STOP lock): only for opt-outs staff recorded */}
+                {showSmsConsentModal.smsOptOut && !hasRepliedStop(showSmsConsentModal) && (
                   <div>
                     <p className="text-sm text-red-600 mb-2">
-                      Customer has opted out of SMS. They can only opt back in
-                      by replying START to an SMS or through this interface.
+                      Texts were turned off for this customer. Turn them back on only if they've agreed.
                     </p>
                     <button
                       onClick={() =>
@@ -1692,19 +1707,23 @@ const CustomerManagementPage = () => {
                     <input
                       type="checkbox"
                       name="smsOptIn"
-                      checked={editCustomer.smsOptIn}
+                      id="edit-sms-opt-in"
+                      // CHANGED (STOP lock): off and locked once the customer replied STOP
+                      checked={editCustomer.smsOptIn && !hasRepliedStop(showEditCustomer)}
                       onChange={handleEditCustomerChange}
                       className="mt-1 mr-3"
-                      disabled={!editCustomer.phone}
+                      disabled={!editCustomer.phone || hasRepliedStop(showEditCustomer)}
+                      aria-describedby="edit-sms-opt-in-help"
                     />
                     <div>
-                      <label className="block text-sm font-medium text-gray-700">
+                      <label htmlFor="edit-sms-opt-in" className="block text-sm font-medium text-gray-700">
                         Customer consents to receive SMS messages for review
                         requests
                       </label>
-                      <p className="text-xs text-gray-500 mt-1">
-                        Required for SMS delivery. Customer can opt out anytime
-                        by replying STOP to any SMS.
+                      <p id="edit-sms-opt-in-help" className="text-xs text-gray-500 mt-1">
+                        {hasRepliedStop(showEditCustomer)
+                          ? "This customer replied STOP. Only they can turn texts back on, by texting START."
+                          : "Required for SMS delivery. Customer can opt out anytime by replying STOP to any SMS."}
                         {!editCustomer.phone &&
                           " (Phone number required to enable)"}
                       </p>
