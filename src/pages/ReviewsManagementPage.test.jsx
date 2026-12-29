@@ -36,11 +36,52 @@ describe("ReviewsManagementPage with no reviews", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
-  it("explains a listing linked by name while sign-in isn't available", async () => {
-    mockApi(google({ connectionMethod: "PLACES" }));
+  // CHANGED (Google link or sign in): a linked listing shows its reviews, read-only
+  const summary = {
+    connected: true,
+    connectionMethod: "PLACES",
+    summary: {
+      placeId: "p1",
+      rating: 4.6,
+      userRatingCount: 212,
+      attribution: "Google Maps",
+      reviews: [{ rating: 5, text: "Lovely place", authorName: "Dana", googleMapsUri: "https://maps.google.com/r/1" }],
+    },
+  };
+  const mockLinked = (stored) =>
+    axios.get.mockImplementation((url) => {
+      if (url.includes("/platforms/business/10")) return Promise.resolve({ data: google({ connectionMethod: "PLACES" }) });
+      if (url.includes("/google/summary")) return Promise.resolve({ data: summary });
+      return Promise.resolve({ data: stored });
+    });
+
+  it("shows a linked listing's Google reviews with a link to reply on Google", async () => {
+    mockLinked([]);
     renderPage();
-    expect(await screen.findByText(/isn't available yet/i)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Connect Google" })).not.toBeInTheDocument();
+    expect(await screen.findByText("Lovely place")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Reply on Google to Dana" })).toHaveAttribute("href", "https://maps.google.com/r/1");
+    expect(screen.getByText(/up to 5 reviews/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign in with Google" })).not.toBeInTheDocument();
+  });
+
+  it("shows them alongside reviews from Facebook", async () => {
+    mockLinked([{ id: 1, rating: 4, source: "facebook", customerName: "Lee", comment: "Nice job", createdAt: "2026-12-01T00:00:00Z" }]);
+    renderPage();
+    expect(await screen.findByText("Lovely place")).toBeInTheDocument();
+    expect(screen.getByText("Nice job")).toBeInTheDocument();
+  });
+
+  it("doesn't ask Google for live reviews when they already sync", async () => {
+    axios.get.mockImplementation((url) =>
+      Promise.resolve({
+        data: url.includes("/platforms/business/10")
+          ? google({ connectionMethod: "OAUTH" })
+          : [{ id: 1, rating: 4, source: "google_my_business", customerName: "Lee", comment: "Nice job", createdAt: "2026-12-01T00:00:00Z" }],
+      })
+    );
+    renderPage();
+    expect(await screen.findByText("Nice job")).toBeInTheDocument();
+    expect(axios.get.mock.calls.some(([u]) => u.includes("/google/summary"))).toBe(false);
   });
 
   it("offers the last step when signed in without a listing", async () => {

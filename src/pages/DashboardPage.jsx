@@ -187,7 +187,10 @@ const DashboardPage = () => {
       setShowAddBusiness(false);
       // ADDED: switch to the new business. The dashboard used to stay on the old one, so the next step
       // (Connect Google) was easy to do on the wrong business.
-      if (created?.data?.id) selectBusiness(created.data);
+      if (created?.data?.id) {
+        selectBusiness(created.data);
+        setShowConnectGoogle(true); // ADDED (Google link or sign in): go straight to linking its listing
+      }
       refreshBusinesses();
       notifyPlanChanged(); // ADDED (plan limits)
     } catch (err) {
