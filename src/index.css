@@ -2,6 +2,19 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ADDED (fonts): Poppins for every heading. Everything else inherits Inter (`sans` in tailwind.config.js) */
+@layer base {
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-poppins;
+  }
+}
+
+/* ADDED (fonts): email previews keep the email's own font, so they match what customers receive */
+.email-preview-content :is(h1, h2, h3, h4, h5, h6),
+.email-body-html :is(h1, h2, h3, h4, h5, h6) {
+  font-family: inherit;
+}
+
 @keyframes reputul-shimmer {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(100%); }
