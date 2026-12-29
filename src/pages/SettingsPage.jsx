@@ -15,6 +15,8 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { toast } from "sonner";
 import axios from "axios";
+import { useNavigate } from "react-router-dom"; // ADDED (Google listing choice)
+import { isGoogleOAuthEnabled } from "../api/googleApi";
 import { useAuth } from "../context/AuthContext";
 import { useBusiness } from "../context/BusinessContext";
 import { buildUrl } from "../config/api";
@@ -22,7 +24,7 @@ import AddAccountsModal from "../components/settings/AddAccountsModal";
 import PlatformIcon from "../components/PlatformIcon";
 
 // Sortable Platform Card Component
-const SortablePlatformCard = ({ platform, onDisconnect }) => {
+const SortablePlatformCard = ({ platform, onDisconnect, onChooseListing }) => {
   const [showMenu, setShowMenu] = useState(false);
   const menuRef = useRef(null);
 
@@ -166,6 +168,28 @@ const SortablePlatformCard = ({ platform, onDisconnect }) => {
         </div>
       </div>
 
+      {/* ADDED (Google listing choice): which listing, and what's left to do */}
+      {platform.listingName && (
+        <p className="mt-2 ml-[52px] text-sm text-slate-700">Listing: {platform.listingName}</p>
+      )}
+      {platform.awaitingListing ? (
+        <div className="mt-2 ml-[52px] flex flex-wrap items-center gap-3 text-sm text-slate-900">
+          <span>You're signed in. Choose your listing to finish.</span>
+          <button type="button" onClick={onChooseListing} className="font-bold text-[#7d2ae8] hover:text-purple-700 min-h-[44px]">
+            Choose listing
+          </button>
+        </div>
+      ) : (
+        platform.platform === "GOOGLE_MY_BUSINESS" && platform.connectionMethod === "OAUTH" && platform.status === "ACTIVE" && (
+          <div className="mt-2 ml-[52px] flex flex-wrap items-center gap-3 text-sm text-slate-900">
+            {platform.lastSyncStatus === "FAILED" && <span>We couldn't get your reviews from this listing.</span>}
+            <button type="button" onClick={onChooseListing} className="font-bold text-[#7d2ae8] hover:text-purple-700 min-h-[44px]">
+              Change listing
+            </button>
+          </div>
+        )
+      )}
+
       {/* Last Sync Time */}
       {platform.lastSyncAt && (
         <div className="mt-2 ml-[52px] flex items-center gap-2 text-xs text-gray-500">
@@ -216,6 +240,7 @@ const formatLastSync = (timestamp) => {
 const SettingsPage = () => {
   const { token } = useAuth();
   const { selectedBusiness } = useBusiness();
+  const navigate = useNavigate(); // ADDED (Google listing choice)
   
   const [showAddAccounts, setShowAddAccounts] = useState(false);
   const [connectedPlatforms, setConnectedPlatforms] = useState([]);
@@ -361,7 +386,8 @@ const SettingsPage = () => {
   };
 
   // Extract platform IDs for connectedPlatforms prop
-  const connectedPlatformIds = connectedPlatforms.map(p => {
+  // CHANGED: a sign-in that was started but never finished isn't a connection
+  const toPlatformId = (p) => {
     const typeMap = {
       'GOOGLE_MY_BUSINESS': 'google',
       'FACEBOOK': 'facebook',
@@ -369,7 +395,18 @@ const SettingsPage = () => {
       'TRUSTPILOT': 'trustpilot',
     };
     return typeMap[p.platform] || p.platform.toLowerCase();
-  });
+  };
+  const connectedPlatformIds = connectedPlatforms.filter((p) => p.status !== 'PENDING').map(toPlatformId);
+
+  // ADDED: Add Accounts' Disconnect button needs the connection's id
+  const handleDisconnectByType = (type) => {
+    const match = connectedPlatforms.find((p) => toPlatformId(p) === type);
+    return match ? handleDisconnect(match.id) : undefined;
+  };
+  // ADDED (Google listing choice): linked by name only, so its reviews can't be brought in
+  const googleNeedsSignIn =
+    isGoogleOAuthEnabled() &&
+    connectedPlatforms.some((p) => p.platform === 'GOOGLE_MY_BUSINESS' && p.connectionMethod !== 'OAUTH');
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -458,6 +495,7 @@ const SettingsPage = () => {
                         key={platform.id}
                         platform={platform}
                         onDisconnect={handleDisconnect}
+                        onChooseListing={() => navigate(`/connect/google?businessId=${selectedBusiness.id}`)}
                       />
                     ))}
                   </div>
@@ -618,6 +656,8 @@ const SettingsPage = () => {
         }}
         business={selectedBusiness}
         connectedPlatforms={connectedPlatformIds}
+        onDisconnect={handleDisconnectByType}
+        googleNeedsSignIn={googleNeedsSignIn}
         onConnect={handleConnect}
       />
     </div>

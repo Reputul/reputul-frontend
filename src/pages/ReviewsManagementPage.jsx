@@ -6,6 +6,8 @@ import { buildUrl, API_ENDPOINTS } from '../config/api';
 import PlatformIcon from '../components/PlatformIcon';
 import { Search, Filter, Download, Star } from 'lucide-react';
 import ReviewManageModal from '../components/ReviewManageModal';
+import ConnectGoogleReviews from "../components/google/ConnectGoogleReviews"; // ADDED (Google listing choice)
+import { BTN_PRIMARY, CARD } from "../components/dashboard/DashboardSections";
 import ReviewerAvatar from "../components/ReviewerAvatar"; // ADDED (reviewer photos)
 
 const ReviewsManagementPage = () => {
@@ -16,6 +18,8 @@ const ReviewsManagementPage = () => {
   const [reviews, setReviews] = useState([]);
   const [filteredReviews, setFilteredReviews] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null); // ADDED: a failed load used to look like "no reviews"
+  const [reloadKey, setReloadKey] = useState(0);
   
   // Filter state
   const [filters, setFilters] = useState({
@@ -38,6 +42,7 @@ const ReviewsManagementPage = () => {
 
     const fetchReviews = async () => {
       setLoading(true);
+      setLoadError(null);
       try {
         const response = await axios.get(
           buildUrl(API_ENDPOINTS.REVIEWS.BY_BUSINESS(selectedBusiness.id)),
@@ -46,7 +51,8 @@ const ReviewsManagementPage = () => {
         setReviews(response.data || []);
         setFilteredReviews(response.data || []);
       } catch (error) {
-        console.error('Error fetching reviews:', error);
+        console.error('Error fetching reviews:', error?.name);
+        setLoadError(error?.response?.data?.error || "We couldn't load your reviews. Try again.");
         setReviews([]);
         setFilteredReviews([]);
       } finally {
@@ -55,7 +61,7 @@ const ReviewsManagementPage = () => {
     };
 
     fetchReviews();
-  }, [selectedBusiness, token]);
+  }, [selectedBusiness, token, reloadKey]);
 
   // Apply filters
   useEffect(() => {
@@ -250,6 +256,9 @@ const ReviewsManagementPage = () => {
         </div>
 
         {/* Stats Cards */}
+        {/* CHANGED: with no reviews, the zeros and filters are hidden so the next step is at the top */}
+        {reviews.length > 0 && (
+        <>
         <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6">
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
             <p className="text-sm text-gray-600 mb-1">Total Reviews</p>
@@ -369,11 +378,23 @@ const ReviewsManagementPage = () => {
           )}
         </div>
 
+        </>
+        )}
+
         {/* Reviews Grid - Individual Cards */}
         {loading ? (
           <div className="flex justify-center items-center py-12">
             <div className="animate-spin rounded-full h-12 w-12 border-4 border-blue-500 border-t-transparent"></div>
           </div>
+        ) : loadError ? (
+          <div role="alert" className={`${CARD} p-12 text-center`}>
+            <p className="text-slate-900 mb-6">{loadError}</p>
+            <button type="button" className={BTN_PRIMARY} onClick={() => setReloadKey((k) => k + 1)}>
+              Try again
+            </button>
+          </div>
+        ) : reviews.length === 0 ? (
+          <ConnectGoogleReviews key={selectedBusiness.id} business={selectedBusiness} token={token} />
         ) : filteredReviews.length === 0 ? (
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-12 text-center">
             <div className="text-gray-400 text-5xl mb-4">📭</div>

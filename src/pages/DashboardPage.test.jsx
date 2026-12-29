@@ -9,8 +9,12 @@ import DashboardPage from "./DashboardPage";
 vi.mock("axios");
 vi.mock("../context/AuthContext", () => ({ useAuth: () => ({ token: "t", user: { name: "Rj Culley" } }) })); // CHANGED (dashboard friendly style): user for the greeting
 let business = { id: 7, name: "Torres Roofing", googlePlaceId: "abc" };
+const selectBusiness = vi.fn(); // ADDED (Google listing choice)
+vi.mock("../components/settings/GoogleConnectionModal", () => ({
+  default: ({ business }) => <div role="dialog">Connect Google for {business.name}</div>,
+}));
 vi.mock("../context/BusinessContext", () => ({
-  useBusiness: () => ({ selectedBusiness: business, businesses: [business], refreshBusinesses: vi.fn() }),
+  useBusiness: () => ({ selectedBusiness: business, businesses: [business], refreshBusinesses: vi.fn(), selectBusiness }),
 }));
 vi.mock("../components/google/GoogleRatingCard", () => ({ default: () => <div data-testid="google-card" /> }));
 vi.mock("../components/ReviewManageModal", () => ({
@@ -152,5 +156,24 @@ describe("DashboardPage", () => {
     mockApi({ reviewsFail: true });
     renderPage();
     expect(await screen.findByRole("alert")).toHaveTextContent("Reviews are down");
+  });
+
+  // ADDED (Google listing choice)
+  it("Connect Google opens the connect window right on the dashboard", async () => {
+    business = { id: 7, name: "Torres Roofing" };
+    mockApi({ reviews: [], stats: { totalSent: 0 } });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Connect Google" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Connect Google for Torres Roofing");
+  });
+
+  it("switches to a business right after it's created", async () => {
+    mockApi({ reviews: [{ id: 1, rating: 5, source: "google", createdAt: iso(2) }] });
+    axios.post.mockResolvedValue({ data: { id: 8, name: "Le Palace" } });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Add business" }));
+    fireEvent.change(screen.getByPlaceholderText("Business Name"), { target: { name: "name", value: "Le Palace" } });
+    fireEvent.submit(screen.getByRole("button", { name: "Create Business" }).closest("form"));
+    await vi.waitFor(() => expect(selectBusiness).toHaveBeenCalledWith({ id: 8, name: "Le Palace" }));
   });
 });

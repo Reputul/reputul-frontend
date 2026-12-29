@@ -57,6 +57,9 @@ const GoogleConnectionModal = ({ isOpen, onClose, business, onSuccess }) => {
   const [startingOAuth, setStartingOAuth] = useState(false); // ADDED (Google OAuth)
   const oauthEnabled = isGoogleOAuthEnabled(); // ADDED (Google OAuth)
   const searchInputRef = useRef(null);
+  // ADDED (Google listing choice): with Google sign-in on, finding the listing by name is only a fallback
+  const [showNameSearch, setShowNameSearch] = useState(false);
+  const searchVisible = !oauthEnabled || showNameSearch;
 
   // ADDED (Google OAuth): leave for Google's sign-in page; OAuthCallbackPage finishes the connection
   const handleGoogleSignIn = async () => {
@@ -97,13 +100,14 @@ const GoogleConnectionModal = ({ isOpen, onClose, business, onSuccess }) => {
 
   // Search automatically when the modal opens, using the business's name + address
   useEffect(() => {
-    if (isOpen && business?.id) {
+    // CHANGED (Google listing choice): only when the search is showing
+    if (isOpen && business?.id && searchVisible) {
       setQuery(defaultQuery);
       runSearch(defaultQuery);
       setTimeout(() => searchInputRef.current?.focus(), 0);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, business?.id]);
+  }, [isOpen, business?.id, searchVisible]);
 
   const finish = () => {
     setSuccess(true);
@@ -203,13 +207,49 @@ const GoogleConnectionModal = ({ isOpen, onClose, business, onSuccess }) => {
 
         {/* Content */}
         <div className="p-6">
+          {/* CHANGED (Google listing choice): sign in with the account that manages the business, then pick the
+              listing. Searching by name can't bring in reviews, so it's now the fallback. */}
           <h2 id="google-connect-title" className="text-2xl font-bold text-center mb-2">
-            Find your Google listing
+            {oauthEnabled ? "Connect Google" : "Find your Google listing"}
           </h2>
           <p className="text-sm text-gray-600 text-center mb-6">
-            Pick your business so review requests send customers straight to your Google review box.
+            {oauthEnabled
+              ? `Sign in with the Google account that manages ${business?.name || "your business"}. Next, you'll choose its listing.`
+              : "Pick your business so review requests send customers straight to your Google review box."}
           </p>
 
+          {oauthEnabled && (
+            <>
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                disabled={startingOAuth || busy}
+                className="w-full min-h-[44px] bg-[#7d2ae8] hover:bg-purple-700 text-white font-bold rounded-lg py-3 px-6 flex items-center justify-center gap-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 focus-visible:ring-offset-2 disabled:opacity-60"
+              >
+                <GoogleLogo />
+                {startingOAuth ? "Opening Google..." : "Sign in with Google"}
+              </button>
+              <p className="text-xs text-gray-500 text-center mt-2 mb-6">
+                This brings in your Google reviews and lets you reply to them here.
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowNameSearch((v) => !v)}
+                aria-expanded={showNameSearch}
+                className="text-sm text-gray-600 hover:text-gray-900 underline min-h-[44px]"
+              >
+                Can't sign in? Link your listing by name
+              </button>
+              {showNameSearch && (
+                <p className="text-sm text-gray-600 mb-4">
+                  This sets your review link and shows your rating. It can't bring in reviews or post replies.
+                </p>
+              )}
+            </>
+          )}
+
+          {searchVisible && (
+          <>
           {/* Search */}
           <form
             onSubmit={(e) => {
@@ -294,6 +334,9 @@ const GoogleConnectionModal = ({ isOpen, onClose, business, onSuccess }) => {
             )}
           </div>
 
+          </>
+          )}
+
           {/* Error / success */}
           {error && (
             <div role="alert" className="mt-4 bg-red-50 border border-red-200 rounded-lg p-3 flex items-start gap-2">
@@ -309,6 +352,7 @@ const GoogleConnectionModal = ({ isOpen, onClose, business, onSuccess }) => {
           )}
 
           {/* Fallback: paste a link */}
+          {searchVisible && (
           <div className="mt-6">
             <button
               type="button"
@@ -351,6 +395,11 @@ const GoogleConnectionModal = ({ isOpen, onClose, business, onSuccess }) => {
             )}
           </div>
 
+          )}
+
+          {/* CHANGED (Google listing choice): the "Coming soon" teaser shows only while sign-in is off */}
+          {!oauthEnabled && (
+          <>
           {/* Divider */}
           <div className="relative my-6">
             <div className="absolute inset-0 flex items-center">
@@ -382,6 +431,8 @@ const GoogleConnectionModal = ({ isOpen, onClose, business, onSuccess }) => {
               ? "Imports all your Google reviews and lets you reply to them from Reputul. Use the Google account that manages this listing."
               : "Full review history and replying to Google reviews from Reputul."}
           </p>
+          </>
+          )}
         </div>
       </div>
     </div>

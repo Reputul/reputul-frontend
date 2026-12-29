@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
 import { buildUrl } from '../config/api';
+import { consumeOAuthReturnPath } from '../api/googleApi'; // ADDED (Google listing choice)
 
 /**
  * OAuth Callback Handler for Multiple Platforms
@@ -15,17 +16,8 @@ import { buildUrl } from '../config/api';
  * 4. Redirect back to review platforms page
  */
 // ADDED (Google OAuth): GoogleConnectionModal saves the page it was opened from before leaving for Google
-const consumeReturnPath = () => {
-  try {
-    const path = sessionStorage.getItem('reputul:oauth-return-to');
-    sessionStorage.removeItem('reputul:oauth-return-to');
-    // Only same-app paths, never a full URL
-    if (path && path.startsWith('/') && !path.startsWith('//')) return path;
-  } catch {
-    // ignore
-  }
-  return '/review-platforms';
-};
+// CHANGED (Google listing choice): shared with GoogleListingPage; the default is Settings, where sites are connected
+const consumeReturnPath = () => consumeOAuthReturnPath('/settings');
 
 const OAuthCallbackPage = () => {
   const [searchParams] = useSearchParams();
@@ -63,7 +55,6 @@ const OAuthCallbackPage = () => {
 
       console.log(`${displayName} OAuth Callback received:`, { 
         code: code ? 'present' : 'missing', 
-        state, 
         error 
       });
 
@@ -76,7 +67,7 @@ const OAuthCallbackPage = () => {
         console.error(`${displayName} OAuth error:`, error, errorDescription);
         
         // Redirect back after showing error
-        setTimeout(() => navigate('/review-platforms'), 4000);
+        setTimeout(() => navigate(consumeReturnPath()), 4000); // CHANGED: back to where they started
         return;
       }
 
@@ -84,7 +75,7 @@ const OAuthCallbackPage = () => {
       if (!code || !state) {
         setStatus('error');
         setMessage(`Invalid ${displayName} callback - missing required parameters`);
-        setTimeout(() => navigate('/review-platforms'), 3000);
+        setTimeout(() => navigate(consumeReturnPath()), 3000); // CHANGED: back to where they started
         return;
       }
 
@@ -113,7 +104,11 @@ const OAuthCallbackPage = () => {
           }
         );
 
-        console.log(`${displayName} backend response:`, response.data);
+        // ADDED (Google listing choice): signed in; now they pick which listing this business is
+        if (response.data.success && response.data.needsListing) {
+          navigate(`/connect/google?businessId=${response.data.businessId}`, { replace: true });
+          return;
+        }
 
         if (response.data.success) {
           setStatus('success');
@@ -235,7 +230,7 @@ const OAuthCallbackPage = () => {
               <ul className="text-sm text-red-600 text-left mt-2 space-y-1">
                 <li>• Ensure you granted all required permissions</li>
                 <li>• Check that your {platformName} account is active</li>
-                <li>• Try connecting again from the platforms page</li>
+                <li>• Try connecting again</li>
               </ul>
             </div>
             

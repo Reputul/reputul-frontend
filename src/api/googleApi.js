@@ -134,3 +134,47 @@ export async function startGoogleOAuth(businessId, token) {
   }
   return authUrl;
 }
+
+// ADDED (Google listing choice) ----------------------------------------------------------------------
+
+const GoogleListingSchema = z.object({
+  locationName: z.string(),
+  title: z.string().nullable().optional(),
+  address: z.string().nullable().optional(),
+  suggested: z.boolean().optional(),
+});
+
+const ChooseListingResponseSchema = z.object({
+  businessId: z.number(),
+  listingName: z.string().nullable().optional(),
+  syncSucceeded: z.boolean(),
+  reviewsImported: z.number(),
+});
+
+/** Listings the signed-in Google account manages, best match first. */
+export async function fetchGoogleListings(businessId, token) {
+  const res = await axios.get(buildUrl(`/api/v1/businesses/${businessId}/google/listings`), authHeaders(token));
+  return z.array(GoogleListingSchema).parse(res.data);
+}
+
+/** Connect the business to the listing the owner picked and import its reviews. */
+export async function chooseGoogleListing(businessId, locationName, token) {
+  const res = await axios.put(
+    buildUrl(`/api/v1/businesses/${businessId}/google/listing`),
+    { locationName },
+    authHeaders(token)
+  );
+  return ChooseListingResponseSchema.parse(res.data);
+}
+
+/** The page the user started connecting from (used once). Only same-app paths, never a full URL. */
+export function consumeOAuthReturnPath(fallback) {
+  try {
+    const path = sessionStorage.getItem(OAUTH_RETURN_KEY);
+    sessionStorage.removeItem(OAUTH_RETURN_KEY);
+    if (path && path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/connect/")) return path;
+  } catch {
+    // ignore
+  }
+  return fallback;
+}
