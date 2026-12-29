@@ -34,7 +34,7 @@ Use Tailwind's built-in palette. These are the values in use:
 | Skeletons, empty bar track | `bg-slate-100` |
 | Focus ring | `focus-visible:ring-2 ring-purple-500 ring-offset-2` |
 
-- **Font:** the system font stack (Tailwind default). Numbers use `tabular-nums`.
+- **Fonts:** Poppins for headings (`h1`–`h6`, set in `src/index.css`), Inter for all other text (Tailwind's default `sans`). Use real heading tags and the font follows; don't set it per element. Code stays `font-mono`, and email previews keep the email's own font. Numbers use `tabular-nums`.
 - **Radius:** `rounded-xl` for cards, `rounded-lg` for buttons, inputs and icon chips, `rounded-full` for avatars, dots and progress bars.
 - **Shadows:** `shadow-sm` on cards. The primary button gets `shadow-lg shadow-purple-200`. Modals can use `shadow-xl`.
 - **Spacing:** page `max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8`, `p-6` inside cards, `gap-6` between cards.
@@ -109,4 +109,4 @@ Plain words, contractions, numbers over adjectives, sentence case. No exclamatio
 
 ## 8. Customer-facing pages
 
-The pages customers see (review link `/r/:token`, unsubscribe `/unsubscribe/:token`) still use the earlier "warm and rounded" tokens (`font-nunito`, `canvas`, `ink`, `text-2` in `tailwind.config.js`), which is why `index.html` still loads Nunito. Keep those tokens until those pages move to this look.
+The pages customers see (review link `/r/:token`, unsubscribe `/unsubscribe/:token`) still use the earlier "warm and rounded" tokens (`canvas`, `ink`, `text-2` in `tailwind.config.js`), with the same Poppins and Inter fonts as the app. Keep those tokens until those pages move to this look.

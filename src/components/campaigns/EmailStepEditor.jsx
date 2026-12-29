@@ -250,8 +250,9 @@ const EmailStepEditor = ({ step, onChange, token }) => {
               </button>
             </div>
             <div className="p-6">
+              {/* CHANGED (fonts): email-body-html keeps the app's heading font out of the preview */}
               <div 
-                className="prose max-w-none"
+                className="prose max-w-none email-body-html"
                 dangerouslySetInnerHTML={{ __html: selectedTemplate.body }}
               />
             </div>

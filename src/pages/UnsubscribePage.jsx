@@ -17,8 +17,9 @@ const TOKEN = /^[A-Za-z0-9_-]{32,64}$/;
 const DIGITS = /^\d+$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// CHANGED (fonts): app-wide Inter/Poppins instead of Nunito
 const Shell = ({ children }) => (
-  <main className="min-h-screen bg-canvas font-nunito text-ink px-4 py-10 lg:py-16">
+  <main className="min-h-screen bg-canvas text-ink px-4 py-10 lg:py-16">
     <div className="max-w-[560px] mx-auto">{children}</div>
   </main>
 );
