@@ -7,7 +7,7 @@ import axios from "axios";
 import { buildUrl } from "../../config/api";
 import GoogleConnectionModal from "./GoogleConnectionModal";
 
-const AddAccountsModal = ({ isOpen, onClose, business, connectedPlatforms = [], onConnect }) => {
+const AddAccountsModal = ({ isOpen, onClose, business, connectedPlatforms = [], onConnect, onDisconnect, googleNeedsSignIn = false }) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [connectingPlatform, setConnectingPlatform] = useState(null);
 
@@ -104,6 +104,13 @@ const AddAccountsModal = ({ isOpen, onClose, business, connectedPlatforms = [], 
 
   // Handle disconnect
   const handleDisconnect = async (platformId) => {
+    // ADDED: really disconnect. The code below only closed the window (the parent knows the connection's id).
+    if (onDisconnect) {
+      onClose();
+      await onDisconnect(platformId);
+      return;
+    }
+
     if (!window.confirm(`Are you sure you want to disconnect ${platformId}?`)) {
       return;
     }
@@ -217,6 +224,17 @@ const AddAccountsModal = ({ isOpen, onClose, business, connectedPlatforms = [], 
                           <path d="M10 2a8 8 0 100 16 8 8 0 000-16zm3.707 6.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" />
                         </svg>
                       </div>
+                    )}
+
+                    {/* ADDED (Google listing choice): a listing linked by name can move up to Google sign-in */}
+                    {platform.id === "google" && isConnected && googleNeedsSignIn && (
+                      <button
+                        type="button"
+                        onClick={() => handleConnect(platform)}
+                        className="px-4 py-2 bg-[#7d2ae8] hover:bg-purple-700 text-white rounded-lg text-sm font-semibold transition-colors"
+                      >
+                        Sign in to get reviews
+                      </button>
                     )}
 
                     {/* Connect/Disconnect Button */}

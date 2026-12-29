@@ -135,5 +135,19 @@ describe("GoogleConnectionModal", () => {
       expect(await screen.findByText(/couldn't start google sign-in|boom/i)).toBeInTheDocument();
       expect(window.location.assign).not.toHaveBeenCalled();
     });
+
+    // ADDED (Google listing choice)
+    it("puts sign-in first and doesn't search by name unless asked", async () => {
+      localStorage.setItem("reputul:google-oauth", "on");
+      render(<GoogleConnectionModal isOpen business={business} onClose={vi.fn()} onSuccess={vi.fn()} />);
+
+      expect(screen.getByText(/sign in with the google account that manages acme roofing/i)).toBeInTheDocument();
+      expect(screen.queryByRole("search")).not.toBeInTheDocument();
+      expect(googleApi.searchGooglePlaces).not.toHaveBeenCalled();
+
+      await userEvent.click(screen.getByRole("button", { name: /can't sign in/i }));
+      expect(screen.getByRole("search")).toBeInTheDocument();
+      await waitFor(() => expect(googleApi.searchGooglePlaces).toHaveBeenCalledTimes(1));
+    });
   });
 });

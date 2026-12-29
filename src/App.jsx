@@ -44,6 +44,7 @@ import AccountBillingPage from "./pages/AccountBillingPage";
 import CheckoutPages from "./pages/CheckoutPages";
 import SmsSignupPage from "./pages/SmsSignupPage";
 import TwilioProofPage from "./pages/TwilioProofPage";
+import GoogleListingPage from "./pages/GoogleListingPage"; // ADDED (Google listing choice)
 import OAuthCallbackPage from "./pages/OAuthCallbackPage";
 import WidgetsPage from "./pages/WidgetsPage";
 import InsightsPage from "./pages/InsightsPage";
@@ -84,6 +85,7 @@ function SubdomainRouter({ children }) {
       "/widgets",
       "/reviews",
       "/settings",
+      "/connect/google", // ADDED (Google listing choice)
       "/account",
       "/business/settings",
     ];
@@ -139,6 +141,7 @@ function AppContent() {
     "/reviews",
     "/settings",
     "/settings/integrations",
+    "/connect/google", // ADDED (Google listing choice)
     // ADDED (customer pages): pages a business's customers open from a review request
     // shouldn't show Reputul's own marketing menu (it also called the waitlist API on every visit)
     "/feedback-gate",
@@ -342,6 +345,18 @@ function AppContent() {
               <PrivateRoute>
                 <DashboardLayout>
                   <SettingsPage />
+                </DashboardLayout>
+              </PrivateRoute>
+            }
+          />
+
+          {/* ADDED (Google listing choice): after Google sign-in, pick the listing */}
+          <Route
+            path="/connect/google"
+            element={
+              <PrivateRoute>
+                <DashboardLayout>
+                  <GoogleListingPage />
                 </DashboardLayout>
               </PrivateRoute>
             }

@@ -33,7 +33,7 @@ const Skeleton = () => (
   </div>
 );
 
-const GoogleRatingCard = ({ businessId, token }) => {
+const GoogleRatingCard = ({ businessId, token, onConnect }) => {
   const [state, setState] = useState({ loading: true, error: null, data: null });
 
   const load = useCallback(async () => {
@@ -91,8 +91,15 @@ const GoogleRatingCard = ({ businessId, token }) => {
       {!loading && !error && data && !data.connected && (
         <div className="text-sm text-slate-600 space-y-3">
           <p>{data.message || "Connect your Google listing to see your Google rating here."}</p>
+          {/* CHANGED (Google listing choice): opens the connect window when the page gives us one */}
           <Link
             to="/settings"
+            onClick={(e) => {
+              if (onConnect) {
+                e.preventDefault();
+                onConnect();
+              }
+            }}
             className="inline-flex items-center px-4 py-2 rounded-lg bg-[#7d2ae8] text-white font-medium hover:bg-[#6b21d1] focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#7d2ae8]"
           >
             Connect Google
