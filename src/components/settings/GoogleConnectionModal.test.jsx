@@ -27,6 +27,7 @@ describe("GoogleConnectionModal", () => {
 
     render(<GoogleConnectionModal isOpen business={business} onClose={vi.fn()} onSuccess={onSuccess} />);
 
+    await userEvent.click(screen.getByRole("button", { name: /search by name/i }));
     expect(googleApi.searchGooglePlaces).toHaveBeenCalledWith(10, "Acme Roofing 123 Main St, Denver, CO");
     await userEvent.click(await screen.findByRole("button", { name: /this is my business: acme roofing/i }));
 
@@ -38,6 +39,7 @@ describe("GoogleConnectionModal", () => {
   it("shows a helpful message when nothing matches", async () => {
     googleApi.searchGooglePlaces.mockResolvedValue([]);
     render(<GoogleConnectionModal isOpen business={business} onClose={vi.fn()} onSuccess={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: /search by name/i }));
     expect(await screen.findByText(/no google listings matched/i)).toBeInTheDocument();
   });
 
@@ -46,9 +48,8 @@ describe("GoogleConnectionModal", () => {
     axios.put.mockResolvedValue({ data: { googlePlaceId: null } });
     render(<GoogleConnectionModal isOpen business={business} onClose={vi.fn()} onSuccess={vi.fn()} />);
 
-    await userEvent.click(await screen.findByRole("button", { name: /paste your google link/i }));
-    await userEvent.type(screen.getByLabelText(/google maps or g\.page link/i), "https://g.page/r/CZfH8POGJQGsEAI/review");
-    await userEvent.click(screen.getByRole("button", { name: /save link/i }));
+    await userEvent.type(screen.getByLabelText(/google business profile link/i), "https://g.page/r/CZfH8POGJQGsEAI/review");
+    await userEvent.click(screen.getByRole("button", { name: /link listing/i }));
 
     await waitFor(() => expect(axios.put).toHaveBeenCalled());
     const body = axios.put.mock.calls[0][1];
@@ -64,9 +65,8 @@ describe("GoogleConnectionModal", () => {
     googleApi.connectGooglePlace.mockResolvedValue({ businessId: 10, placeId: "ChIJduckweedduckweed123" });
     render(<GoogleConnectionModal isOpen business={business} onClose={vi.fn()} onSuccess={vi.fn()} />);
 
-    await userEvent.click(await screen.findByRole("button", { name: /paste your google link/i }));
-    await userEvent.type(screen.getByLabelText(/google maps or g\.page link/i), "https://maps.app.goo.gl/JUVninvn7sUd4Vww9");
-    await userEvent.click(screen.getByRole("button", { name: /save link/i }));
+    await userEvent.type(screen.getByLabelText(/google business profile link/i), "https://maps.app.goo.gl/JUVninvn7sUd4Vww9");
+    await userEvent.click(screen.getByRole("button", { name: /link listing/i }));
 
     await waitFor(() => expect(googleApi.connectGooglePlace).toHaveBeenCalledWith(10, "ChIJduckweedduckweed123"));
     expect(await screen.findByRole("status")).toHaveTextContent(/connected/i);
@@ -79,11 +79,11 @@ describe("GoogleConnectionModal", () => {
     const onSuccess = vi.fn();
     render(<GoogleConnectionModal isOpen business={business} onClose={vi.fn()} onSuccess={onSuccess} />);
 
-    await userEvent.click(await screen.findByRole("button", { name: /paste your google link/i }));
-    await userEvent.type(screen.getByLabelText(/google maps or g\.page link/i), "https://maps.app.goo.gl/nomatch");
-    await userEvent.click(screen.getByRole("button", { name: /save link/i }));
+    await userEvent.type(screen.getByLabelText(/google business profile link/i), "https://maps.app.goo.gl/nomatch");
+    await userEvent.click(screen.getByRole("button", { name: /link listing/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/couldn't match it to a Google listing/i);
+    expect(screen.getByRole("search")).toBeInTheDocument(); // offers the search by name instead
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(googleApi.connectGooglePlace).not.toHaveBeenCalled();
     expect(onSuccess).not.toHaveBeenCalled();
@@ -137,17 +137,33 @@ describe("GoogleConnectionModal", () => {
     });
 
     // ADDED (Google listing choice)
-    it("puts sign-in first and doesn't search by name unless asked", async () => {
+    it("offers signing in and pasting a link side by side, and searches by name only when asked", async () => {
       localStorage.setItem("reputul:google-oauth", "on");
       render(<GoogleConnectionModal isOpen business={business} onClose={vi.fn()} onSuccess={vi.fn()} />);
 
-      expect(screen.getByText(/sign in with the google account that manages acme roofing/i)).toBeInTheDocument();
-      expect(screen.queryByRole("search")).not.toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "How would you like to link your Google listing?" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Sign in with Google" })).toBeEnabled();
+      expect(screen.getByLabelText(/google business profile link/i)).toBeInTheDocument();
       expect(googleApi.searchGooglePlaces).not.toHaveBeenCalled();
 
-      await userEvent.click(screen.getByRole("button", { name: /can't sign in/i }));
+      await userEvent.click(screen.getByRole("button", { name: /search by name/i }));
       expect(screen.getByRole("search")).toBeInTheDocument();
       await waitFor(() => expect(googleApi.searchGooglePlaces).toHaveBeenCalledTimes(1));
     });
+  });
+
+  // ADDED (Google link or sign in)
+  it("links the pasted listing when you press Enter", async () => {
+    axios.put.mockResolvedValue({ data: { googlePlaceId: "ChIJduckweedduckweed123" } });
+    googleApi.connectGooglePlace.mockResolvedValue({ businessId: 10, placeId: "ChIJduckweedduckweed123" });
+    render(<GoogleConnectionModal isOpen business={business} onClose={vi.fn()} onSuccess={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText(/google business profile link/i), "https://maps.app.goo.gl/abc{Enter}");
+    await waitFor(() => expect(googleApi.connectGooglePlace).toHaveBeenCalledWith(10, "ChIJduckweedduckweed123"));
+  });
+
+  it("shows link examples on request", async () => {
+    render(<GoogleConnectionModal isOpen business={business} onClose={vi.fn()} onSuccess={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: /see link examples/i }));
+    expect(screen.getByText(/tap Share, then copy the link/i)).toBeInTheDocument();
   });
 });

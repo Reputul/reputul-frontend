@@ -33,7 +33,8 @@ const Skeleton = () => (
   </div>
 );
 
-const GoogleRatingCard = ({ businessId, token, onConnect }) => {
+// CHANGED (Google link or sign in): showReplyLinks is for All Reviews - full review text and a way to reply on Google
+const GoogleRatingCard = ({ businessId, token, onConnect, showReplyLinks = false }) => {
   const [state, setState] = useState({ loading: true, error: null, data: null });
 
   const load = useCallback(async () => {
@@ -63,7 +64,7 @@ const GoogleRatingCard = ({ businessId, token, onConnect }) => {
     >
       <div className="flex items-center justify-between mb-4">
         <h3 id="google-rating-heading" className="font-bold text-slate-900">
-          Google rating
+          {showReplyLinks ? "Google reviews" : "Google rating"}
         </h3>
         {!loading && data?.connected && (
           <button
@@ -180,15 +181,21 @@ const GoogleRatingCard = ({ businessId, token, onConnect }) => {
                         <Stars value={r.rating || 0} size={12} />
                         <span className="sr-only">{r.rating} out of 5 stars</span>
                       </div>
-                      {r.text && <p className="text-sm text-slate-700 mt-1 line-clamp-4">{r.text}</p>}
+                      {r.text && <p className={`text-sm text-slate-700 mt-1 ${showReplyLinks ? "whitespace-pre-line" : "line-clamp-4"}`}>{r.text}</p>}
                       {r.googleMapsUri && (
                         <a
                           href={r.googleMapsUri}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-xs text-slate-500 hover:underline"
+                          className={
+                            showReplyLinks
+                              ? "inline-flex items-center gap-1 min-h-[44px] text-sm font-medium text-[#7d2ae8] hover:underline"
+                              : "text-xs text-slate-500 hover:underline"
+                          }
+                          aria-label={showReplyLinks ? `Reply on Google to ${author}` : undefined}
                         >
-                          See on Google Maps
+                          {showReplyLinks ? "Reply on Google" : "See on Google Maps"}
+                          {showReplyLinks && <ExternalLink size={14} aria-hidden="true" />}
                         </a>
                       )}
                     </li>
@@ -203,7 +210,7 @@ const GoogleRatingCard = ({ businessId, token, onConnect }) => {
             Ratings and reviews from <span className="font-medium">{summary.attribution || "Google Maps"}</span>
           </p>
 
-          {data.connectionMethod === "PLACES" && !data.fullSyncAvailable && (
+          {!showReplyLinks && data.connectionMethod === "PLACES" && !data.fullSyncAvailable && (
             <p className="mt-2 text-xs text-slate-400">
               Full Google review history and replying from Reputul are coming soon.
             </p>

@@ -381,6 +381,11 @@ const ReviewsManagementPage = () => {
         </>
         )}
 
+        {/* ADDED (Google link or sign in): live Google reviews for a listing linked without signing in */}
+        {!loading && !loadError && reviews.length > 0 && (
+          <ConnectGoogleReviews key={selectedBusiness.id} business={selectedBusiness} token={token} hasReviews />
+        )}
+
         {/* Reviews Grid - Individual Cards */}
         {loading ? (
           <div className="flex justify-center items-center py-12">

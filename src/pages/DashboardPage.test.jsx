@@ -175,5 +175,6 @@ describe("DashboardPage", () => {
     fireEvent.change(screen.getByPlaceholderText("Business Name"), { target: { name: "name", value: "Le Palace" } });
     fireEvent.submit(screen.getByRole("button", { name: "Create Business" }).closest("form"));
     await vi.waitFor(() => expect(selectBusiness).toHaveBeenCalledWith({ id: 8, name: "Le Palace" }));
+    expect(await screen.findByText(/^Connect Google for/)).toBeInTheDocument(); // next step opens by itself
   });
 });
