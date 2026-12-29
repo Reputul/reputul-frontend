@@ -32,6 +32,7 @@ import {
 } from "../components/dashboard/DashboardSections";
 import { computeDashboardStats, friendlyAge, requestFunnel, sourceLabel } from "../components/dashboard/dashboardStats";
 import GoogleRatingCard from "../components/google/GoogleRatingCard"; // ADDED (Google sync)
+import GoogleConnectionModal from "../components/settings/GoogleConnectionModal"; // ADDED (Google listing choice)
 import ReputationSummaryCard from "../components/dashboard/ReputationSummaryCard"; // ADDED (ai-summary)
 
 // Modals
@@ -52,7 +53,7 @@ const getBestGoogleReviewUrl = (business) => {
 
 const DashboardPage = () => {
   const { token } = useAuth(); // CHANGED (dashboard original style): no greeting, so no user
-  const { selectedBusiness, businesses, refreshBusinesses } = useBusiness();
+  const { selectedBusiness, businesses, refreshBusinesses, selectBusiness } = useBusiness(); // CHANGED: selectBusiness
   const navigate = useNavigate();
 
   // State
@@ -74,6 +75,7 @@ const DashboardPage = () => {
   // Modals
   const [showAddBusiness, setShowAddBusiness] = useState(false);
   const [showRequestReviews, setShowRequestReviews] = useState(false);
+  const [showConnectGoogle, setShowConnectGoogle] = useState(false); // ADDED (Google listing choice)
   const [editingBusiness, setEditingBusiness] = useState(null);
 
   // Form States
@@ -186,7 +188,7 @@ const DashboardPage = () => {
     setBusinessError(""); // ADDED (popups)
     setBusinessBlocked(null);
     try {
-      await axios.post(buildUrl(API_ENDPOINTS.BUSINESS.LIST), newBusiness, {
+      const created = await axios.post(buildUrl(API_ENDPOINTS.BUSINESS.LIST), newBusiness, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setNewBusiness({
@@ -197,6 +199,12 @@ const DashboardPage = () => {
         address: "",
       });
       setShowAddBusiness(false);
+      // ADDED: switch to the new business. The dashboard used to stay on the old one, so the next step
+      // (Connect Google) was easy to do on the wrong business.
+      if (created?.data?.id) {
+        selectBusiness(created.data);
+        setShowConnectGoogle(true); // ADDED (Google link or sign in): go straight to linking its listing
+      }
       refreshBusinesses();
       notifyPlanChanged(); // ADDED (plan limits)
     } catch (err) {
@@ -308,7 +316,7 @@ const DashboardPage = () => {
       action: (
         <button
           type="button"
-          onClick={() => navigate("/settings/integrations")}
+          onClick={() => setShowConnectGoogle(true)} // CHANGED: was the Zapier / API keys page
           className={`${BTN_PRIMARY} h-11 w-full sm:w-auto`}
         >
           Connect Google
@@ -336,7 +344,7 @@ const DashboardPage = () => {
   // ADDED (ai-summary): the check-up's button goes straight to the fix
   const handleSummaryAction = (action) => {
     if (action === "connect_google") {
-      navigate("/settings/integrations");
+      setShowConnectGoogle(true); // CHANGED: was the Zapier / API keys page
     } else if (action === "reply") {
       // Unhappy reviews first, then the oldest waiting
       const waiting = stats.waiting || [];
@@ -464,7 +472,7 @@ const DashboardPage = () => {
         {!reviewsLoading && <RecentReviews reviews={stats.recent} onOpen={setOpenReview} />}
 
         {/* ADDED (Google sync): live Google rating + latest reviews (Places API, never stored) */}
-        <GoogleRatingCard key={selectedBusiness?.id} businessId={selectedBusiness?.id} token={token} />
+        <GoogleRatingCard key={selectedBusiness?.id} businessId={selectedBusiness?.id} token={token} onConnect={() => setShowConnectGoogle(true)} />
       </div>
 
       {/* ADDED (dashboard redesign): reply from the dashboard */}
@@ -484,6 +492,19 @@ const DashboardPage = () => {
           fetchSummary();
         }}
       />
+
+      {/* ADDED (Google listing choice): connect without leaving the dashboard */}
+      {showConnectGoogle && (
+        <GoogleConnectionModal
+          isOpen
+          business={selectedBusiness}
+          onClose={() => setShowConnectGoogle(false)}
+          onSuccess={() => {
+            setShowConnectGoogle(false);
+            refreshBusinesses();
+          }}
+        />
+      )}
 
       {/* Modals */}
       <AddBusinessModal

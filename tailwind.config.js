@@ -1,3 +1,5 @@
+import defaultTheme from 'tailwindcss/defaultTheme'
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
@@ -6,9 +8,9 @@ export default {
   theme: {
     extend: {
       fontFamily: {
+        // CHANGED (fonts): Inter is the app-wide default; h1-h6 get Poppins in src/index.css. Replaces Nunito.
+        'sans': ['Inter', ...defaultTheme.fontFamily.sans],
         'poppins': ['Poppins', 'sans-serif'],
-        // CHANGED (dashboard friendly style): Nunito replaces IBM Plex; opt-in per page until the app-wide swap
-        'nunito': ['Nunito', 'ui-sans-serif', 'sans-serif'],
       },
       colors: {
         primary: {

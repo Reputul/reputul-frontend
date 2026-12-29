@@ -122,12 +122,12 @@ src/
 <!-- CHANGED (dashboard original style): Rj moved the dashboard back to the app-wide look on 2026-12-16 -->
 **Follow [DESIGN.md](DESIGN.md) for all new and changed UI.** It describes the look the signed-in pages share. The dashboard (`DashboardPage`, `components/dashboard/DashboardSections.jsx`) is the reference implementation; reuse its `CARD`, `BTN_PRIMARY` and `BTN_OUTLINE` class strings. In short:
 - White cards `bg-white rounded-xl border border-slate-200 shadow-sm` on a `bg-slate-50` page; `border-slate-100` hairlines between rows; `p-6` inside cards, `gap-6` between them.
-- The system font. Headings `font-bold text-slate-900`, labels and metadata `text-slate-500`. Sentence case, plain copy.
+- Poppins for headings (automatic on `h1`–`h6`), Inter for everything else. Headings `font-bold text-slate-900`, labels and metadata `text-slate-500`. Sentence case, plain copy.
 - One brand color, purple `#7d2ae8`, for the page's one primary action (`rounded-lg`, `shadow-lg shadow-purple-200`); other buttons are white with a `border-slate-200` border.
 - Stat tiles have a pastel icon chip (`bg-yellow-50` star, `bg-green-50` trend, `bg-purple-50` message). Yellow stars; status is a green or orange dot plus a word.
 - No new gradients, glass (`backdrop-blur`, `bg-white/x`), hover scale/lift, or emoji in the UI. lucide-react icons.
 - Mobile first: 44px+ tap targets, one column, 2 stat tiles on phones.
-- Customer-facing pages (`ReviewLinkPage`, `UnsubscribePage`) still use the older "warm and rounded" tokens and Nunito; see DESIGN.md section 8.
+- Customer-facing pages (`ReviewLinkPage`, `UnsubscribePage`) still use the older "warm and rounded" color tokens; see DESIGN.md section 8.
 
 ### Key Features
 

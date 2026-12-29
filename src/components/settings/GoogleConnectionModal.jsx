@@ -11,9 +11,11 @@
 // CHANGED (Google OAuth): Business Profile API access is approved. "Sign in with Google" now starts the real
 //   OAuth flow (full review sync + replies) when isGoogleOAuthEnabled() - off for everyone until Google
 //   verifies the app, because only Google "test users" can sign in before that.
+// CHANGED (Google link or sign in): both ways to link are offered side by side - sign in, or paste the listing's
+//   Google Maps link. Searching by name is the way out for people who don't have the link.
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { X, ArrowLeft, AlertCircle, CheckCircle, Search, MapPin, Link as LinkIcon } from "lucide-react";
+import { X, ArrowLeft, AlertCircle, CheckCircle, Search, MapPin, CornerDownLeft } from "lucide-react";
 import axios from "axios";
 import { buildUrl } from "../../config/api";
 import {
@@ -26,14 +28,21 @@ import {
   OAUTH_RETURN_KEY,
 } from "../../api/googleApi";
 
-const GoogleLogo = ({ className = "w-6 h-6" }) => (
+// ADDED (Google link or sign in): Google's own colours, for the two main options
+const GoogleColorLogo = ({ className = "w-6 h-6" }) => (
   <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
-    <path fill="currentColor" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-    <path fill="currentColor" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-    <path fill="currentColor" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
-    <path fill="currentColor" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
   </svg>
 );
+
+const LINK_EXAMPLES = [
+  "https://maps.app.goo.gl/AbCd1234",
+  "https://www.google.com/maps/place/Your+Business",
+  "https://g.page/r/AbCd1234/review",
+];
 
 // Same check as before: accept Google Maps links and g.page review links for the fallback
 const isGoogleLink = (url) =>
@@ -49,7 +58,7 @@ const GoogleConnectionModal = ({ isOpen, onClose, business, onSuccess }) => {
   const [searching, setSearching] = useState(false);
   const [candidates, setCandidates] = useState(null); // null = not searched yet
   const [connectingId, setConnectingId] = useState(null);
-  const [showLinkFallback, setShowLinkFallback] = useState(false);
+  const [showExamples, setShowExamples] = useState(false); // ADDED (Google link or sign in)
   const [googleMapsUrl, setGoogleMapsUrl] = useState("");
   const [savingLink, setSavingLink] = useState(false);
   const [error, setError] = useState(null);
@@ -57,6 +66,9 @@ const GoogleConnectionModal = ({ isOpen, onClose, business, onSuccess }) => {
   const [startingOAuth, setStartingOAuth] = useState(false); // ADDED (Google OAuth)
   const oauthEnabled = isGoogleOAuthEnabled(); // ADDED (Google OAuth)
   const searchInputRef = useRef(null);
+  // ADDED (Google listing choice): with Google sign-in on, finding the listing by name is only a fallback
+  const [showNameSearch, setShowNameSearch] = useState(false);
+  const searchVisible = showNameSearch; // CHANGED (Google link or sign in)
 
   // ADDED (Google OAuth): leave for Google's sign-in page; OAuthCallbackPage finishes the connection
   const handleGoogleSignIn = async () => {
@@ -87,7 +99,7 @@ const GoogleConnectionModal = ({ isOpen, onClose, business, onSuccess }) => {
         setCandidates(results);
       } catch (err) {
         setCandidates([]);
-        setError(googleApiErrorMessage(err, "We couldn't search Google right now. Try again, or paste your link below."));
+        setError(googleApiErrorMessage(err, "We couldn't search Google right now. Try again, or paste your link above."));
       } finally {
         setSearching(false);
       }
@@ -97,13 +109,14 @@ const GoogleConnectionModal = ({ isOpen, onClose, business, onSuccess }) => {
 
   // Search automatically when the modal opens, using the business's name + address
   useEffect(() => {
-    if (isOpen && business?.id) {
+    // CHANGED (Google listing choice): only when the search is showing
+    if (isOpen && business?.id && searchVisible) {
       setQuery(defaultQuery);
       runSearch(defaultQuery);
       setTimeout(() => searchInputRef.current?.focus(), 0);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, business?.id]);
+  }, [isOpen, business?.id, searchVisible]);
 
   const finish = () => {
     setSuccess(true);
@@ -123,8 +136,9 @@ const GoogleConnectionModal = ({ isOpen, onClose, business, onSuccess }) => {
     }
   };
 
-  // Fallback: paste a Google Maps / g.page link
-  const handleSaveLink = async () => {
+  // Paste a Google Maps / g.page link
+  const handleSaveLink = async (e) => {
+    e?.preventDefault();
     setError(null);
     if (!googleMapsUrl.trim()) {
       setError("Please paste your Google Maps or g.page link.");
@@ -161,8 +175,9 @@ const GoogleConnectionModal = ({ isOpen, onClose, business, onSuccess }) => {
       } else {
         setError(
           "We saved your link, so review requests will point customers to it. But we couldn't match it to a " +
-            "Google listing, so your Google rating won't show yet. Try searching by your business name above."
+            "Google listing, so your reviews won't show yet. Pick your business below instead."
         );
+        setShowNameSearch(true); // ADDED (Google link or sign in)
       }
     } catch (err) {
       setError(googleApiErrorMessage(err, "Failed to save your Google link. Please try again."));
@@ -203,13 +218,95 @@ const GoogleConnectionModal = ({ isOpen, onClose, business, onSuccess }) => {
 
         {/* Content */}
         <div className="p-6">
-          <h2 id="google-connect-title" className="text-2xl font-bold text-center mb-2">
-            Find your Google listing
+          {/* CHANGED (Google link or sign in): two clear options, sign in or paste the link */}
+          <h2 id="google-connect-title" className="text-2xl font-bold text-center mb-6">
+            How would you like to link your Google listing?
           </h2>
-          <p className="text-sm text-gray-600 text-center mb-6">
-            Pick your business so review requests send customers straight to your Google review box.
+
+          <button
+            type="button"
+            onClick={handleGoogleSignIn}
+            disabled={!oauthEnabled || startingOAuth || busy}
+            aria-describedby="google-sign-in-help"
+            className="relative w-full min-h-[52px] bg-black text-white font-medium rounded-full py-3 px-14 hover:bg-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <GoogleColorLogo className="w-7 h-7 absolute left-4 top-1/2 -translate-y-1/2" />
+            {startingOAuth ? "Opening Google..." : "Sign in with Google"}
+          </button>
+          <p id="google-sign-in-help" className="text-sm text-gray-600 text-center mt-3">
+            {oauthEnabled
+              ? "See all your Google reviews and reply to them from Reputul."
+              : "Coming soon: see all your Google reviews and reply to them from Reputul."}
           </p>
 
+          <div className="flex items-center gap-4 my-6" role="separator">
+            <span className="flex-1 border-t border-gray-300" />
+            <span className="text-gray-900">OR</span>
+            <span className="flex-1 border-t border-gray-300" />
+          </div>
+
+          <form onSubmit={handleSaveLink} className="text-center" noValidate>
+            <label htmlFor="google-link" className="sr-only">
+              Google Business Profile link
+            </label>
+            <div className="relative">
+              <GoogleColorLogo className="w-7 h-7 absolute left-4 top-1/2 -translate-y-1/2" />
+              <input
+                id="google-link"
+                type="url"
+                placeholder="Paste your Google Maps link"
+                value={googleMapsUrl}
+                onChange={(e) => setGoogleMapsUrl(e.target.value)}
+                className="w-full min-h-[52px] pl-14 pr-5 py-3 border border-gray-500 rounded-full focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                disabled={savingLink || success}
+              />
+            </div>
+            {/* A real button, so it also works on phones */}
+            <button
+              type="submit"
+              disabled={savingLink || success || !googleMapsUrl.trim()}
+              className="mt-2 min-h-[44px] px-4 inline-flex items-center gap-2 text-sm font-semibold text-purple-700 rounded-lg hover:bg-purple-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 disabled:text-gray-500 disabled:hover:bg-transparent"
+            >
+              {savingLink ? "Linking..." : "Link listing"}
+              <CornerDownLeft className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </form>
+          <p className="text-sm text-gray-600 text-center mt-2">
+            We'll show your rating and up to 5 reviews, the most Google shares from a link. You'll reply to them on Google.
+          </p>
+
+          <div className="flex flex-wrap justify-center gap-x-6 mt-3">
+            <button
+              type="button"
+              onClick={() => setShowExamples((v) => !v)}
+              aria-expanded={showExamples}
+              className="text-sm text-gray-900 underline min-h-[44px]"
+            >
+              See link examples
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowNameSearch((v) => !v)}
+              aria-expanded={showNameSearch}
+              className="text-sm text-gray-900 underline min-h-[44px]"
+            >
+              Search by name instead
+            </button>
+          </div>
+
+          {showExamples && (
+            <div className="mt-2 mb-4 bg-gray-50 rounded-lg p-4 text-sm text-gray-700">
+              <p className="mb-2">On Google Maps, open your business, tap Share, then copy the link. It looks like one of these:</p>
+              <ul className="space-y-1 break-all">
+                {LINK_EXAMPLES.map((l) => (
+                  <li key={l}>{l}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {searchVisible && (
+          <>
           {/* Search */}
           <form
             onSubmit={(e) => {
@@ -256,7 +353,7 @@ const GoogleConnectionModal = ({ isOpen, onClose, business, onSuccess }) => {
 
             {!searching && candidates && candidates.length === 0 && !error && (
               <p className="text-sm text-gray-600 bg-gray-50 rounded-lg p-3">
-                No Google listings matched. Try your business name plus your city, or paste your link below.
+                No Google listings matched. Try your business name plus your city, or paste your link above.
               </p>
             )}
 
@@ -294,6 +391,9 @@ const GoogleConnectionModal = ({ isOpen, onClose, business, onSuccess }) => {
             )}
           </div>
 
+          </>
+          )}
+
           {/* Error / success */}
           {error && (
             <div role="alert" className="mt-4 bg-red-50 border border-red-200 rounded-lg p-3 flex items-start gap-2">
@@ -308,80 +408,6 @@ const GoogleConnectionModal = ({ isOpen, onClose, business, onSuccess }) => {
             </div>
           )}
 
-          {/* Fallback: paste a link */}
-          <div className="mt-6">
-            <button
-              type="button"
-              onClick={() => setShowLinkFallback((v) => !v)}
-              className="text-sm text-blue-600 hover:text-blue-700 font-medium inline-flex items-center gap-1"
-              aria-expanded={showLinkFallback}
-            >
-              <LinkIcon className="w-4 h-4" aria-hidden="true" />
-              Can't find it? Paste your Google link instead
-            </button>
-
-            {showLinkFallback && (
-              <div className="mt-3 space-y-3">
-                <label htmlFor="google-link" className="block text-sm font-medium text-gray-700">
-                  Google Maps or g.page link
-                </label>
-                <input
-                  id="google-link"
-                  type="url"
-                  placeholder="https://maps.app.goo.gl/... or https://g.page/r/.../review"
-                  value={googleMapsUrl}
-                  onChange={(e) => setGoogleMapsUrl(e.target.value)}
-                  className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
-                  disabled={busy}
-                />
-                <ol className="text-xs text-gray-600 list-decimal list-inside space-y-0.5">
-                  <li>Search for your business on Google Maps</li>
-                  <li>Click "Share" and copy the link</li>
-                  <li>Paste it above</li>
-                </ol>
-                <button
-                  type="button"
-                  onClick={handleSaveLink}
-                  disabled={busy}
-                  className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white rounded-lg py-2.5 px-6 font-semibold transition-colors"
-                >
-                  {savingLink ? "Saving..." : "Save link"}
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Divider */}
-          <div className="relative my-6">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-gray-300" />
-            </div>
-            <div className="relative flex justify-center">
-              {/* CHANGED (Google OAuth): live when enabled */}
-              <span className="px-4 bg-white text-sm text-gray-500">
-                {oauthEnabled ? "For full review sync" : "Coming soon"}
-              </span>
-            </div>
-          </div>
-
-          {/* CHANGED (Google OAuth): real Google sign-in when enabled; otherwise the disabled teaser as before */}
-          <button
-            type="button"
-            onClick={oauthEnabled ? handleGoogleSignIn : undefined}
-            disabled={!oauthEnabled || startingOAuth || busy}
-            aria-disabled={!oauthEnabled}
-            className={`w-full bg-black text-white rounded-full py-3 px-6 flex items-center justify-center gap-3 transition-opacity ${
-              oauthEnabled ? "hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 disabled:opacity-60" : "opacity-40 cursor-not-allowed"
-            }`}
-          >
-            <GoogleLogo />
-            {startingOAuth ? "Opening Google..." : "Sign in with Google"}
-          </button>
-          <p className="text-xs text-gray-500 text-center mt-2">
-            {oauthEnabled
-              ? "Imports all your Google reviews and lets you reply to them from Reputul. Use the Google account that manages this listing."
-              : "Full review history and replying to Google reviews from Reputul."}
-          </p>
         </div>
       </div>
     </div>

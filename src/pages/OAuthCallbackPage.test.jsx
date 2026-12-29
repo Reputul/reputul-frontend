@@ -63,4 +63,21 @@ describe("OAuthCallbackPage", () => {
       expect.anything()
     );
   });
+
+  // ADDED (Google listing choice)
+  it("goes to the listing picker after Google sign-in", async () => {
+    currentToken = "t";
+    axios.post.mockResolvedValue({ data: { success: true, needsListing: true, businessId: 10 } });
+    const url = "/oauth/callback/google?code=c&state=s";
+    window.history.pushState({}, "", url);
+    const { findByText } = render(
+      <MemoryRouter initialEntries={[url]}>
+        <Routes>
+          <Route path="/oauth/callback/:platform" element={<OAuthCallbackPage />} />
+          <Route path="/connect/google" element={<p>picker</p>} />
+        </Routes>
+      </MemoryRouter>
+    );
+    expect(await findByText("picker")).toBeInTheDocument();
+  });
 });
