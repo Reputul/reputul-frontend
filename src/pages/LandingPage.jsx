@@ -10,7 +10,6 @@ import {
   Clock,
   Layers,
   Reply,
-  ArrowRight,
   Menu,
   X,
   Smartphone,
@@ -111,9 +110,6 @@ const LandingPage = () => {
                 R
               </div>
               <span className="text-xl font-bold tracking-tight text-slate-900">Reputul</span>
-              <span className="hidden sm:inline-block bg-purple-100 text-[#7d2ae8] text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
-                Private Beta
-              </span>
             </div>
 
             {/* Desktop Actions */}
@@ -146,7 +142,6 @@ const LandingPage = () => {
           <div className="md:hidden bg-white border-b border-slate-200 p-4 space-y-4 shadow-xl">
             <button onClick={scrollToWaitlist} className="block w-full text-left py-2 font-medium text-slate-600">How it Works</button>
             <button onClick={scrollToWaitlist} className="block w-full text-left py-2 font-medium text-slate-600">Features</button>
-            <button onClick={scrollToWaitlist} className="block w-full bg-[#7d2ae8] text-white py-3 rounded-lg font-bold">Join Waitlist</button>
           </div>
         )}
       </nav>
@@ -158,14 +153,7 @@ const LandingPage = () => {
             
             {/* Copy */}
             <div className="max-w-2xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-50 border border-purple-100 text-[#7d2ae8] text-sm font-medium mb-6">
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#7d2ae8] opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-[#7d2ae8]"></span>
-                </span>
-                Private beta
-              </div>
-              
+              {/* CHANGED (truthful marketing): removed the "Private beta" tags and "Join the waitlist" buttons; sign-up is open */}
               <h1 className="text-5xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-slate-900 mb-6 leading-[1.1]">
                 Ask every customer for a review. <span className="text-[#7d2ae8]">Reply in one place.</span>
               </h1>
@@ -174,16 +162,6 @@ const LandingPage = () => {
               <p className="text-xl text-slate-600 mb-8 leading-relaxed">
                 Reputul helps local service businesses ask for a review when a job or appointment is done, then read and reply to Google and Facebook reviews from one dashboard.
               </p>
-
-              <div className="flex flex-col sm:flex-row gap-4 mb-12">
-                <button 
-                  onClick={scrollToWaitlist}
-                  className="bg-[#7d2ae8] hover:bg-[#6020b0] text-white px-8 py-4 rounded-xl text-lg font-bold transition-all shadow-xl shadow-purple-500/20 hover:shadow-purple-500/40 hover:-translate-y-1 flex items-center justify-center gap-2"
-                >
-                  Join the waitlist
-                  <ArrowRight size={20} />
-                </button>
-              </div>
 
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-slate-500 font-medium">
                 <div className="flex items-center gap-2">
@@ -312,10 +290,6 @@ const LandingPage = () => {
         <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-[#7d2ae8] rounded-full mix-blend-multiply filter blur-[120px] opacity-20"></div>
         
         <div className="max-w-4xl mx-auto px-4 relative z-10 text-center">
-          <div className="inline-block bg-[#7d2ae8]/20 text-[#cbb0f5] font-bold px-4 py-1.5 rounded-full text-sm mb-6 border border-[#7d2ae8]/30">
-            Private beta
-          </div>
-          
           <h2 className="text-4xl md:text-5xl font-bold mb-8">
             Become a founding member
           </h2>
@@ -325,7 +299,7 @@ const LandingPage = () => {
           </p>
 
           {/* CHANGED (truthful marketing): removed the spots counter and "50% off for life" (billing has no such discount) */}
-          <div className="bg-slate-800 border border-slate-700 rounded-xl p-6 mb-12 text-left max-w-xl mx-auto">
+          <div className="bg-slate-800 border border-slate-700 rounded-xl p-6 text-left max-w-xl mx-auto">
             <ul className="space-y-4">
               {[
                 "Talk directly with the founder about what you need",
@@ -340,12 +314,6 @@ const LandingPage = () => {
             </ul>
           </div>
 
-          <button 
-            onClick={scrollToWaitlist}
-            className="text-white border-b border-[#7d2ae8] pb-0.5 hover:text-[#7d2ae8] transition-colors font-medium"
-          >
-            Join the waitlist
-          </button>
         </div>
       </section>
 
@@ -389,7 +357,7 @@ const LandingPage = () => {
                   disabled={isLoading}
                   className="w-full bg-[#7d2ae8] hover:bg-[#6020b0] text-white px-8 py-4 rounded-xl font-bold text-lg transition-all shadow-lg shadow-purple-200 hover:-translate-y-1 disabled:opacity-70 disabled:hover:translate-y-0"
                 >
-                  {isLoading ? "Securing Spot..." : "Join Private Beta"}
+                  {isLoading ? "Securing Spot..." : "Get early access"}
                 </button>
               </div>
             </form>

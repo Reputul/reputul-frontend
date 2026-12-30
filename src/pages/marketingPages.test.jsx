@@ -40,12 +40,17 @@ describe("LandingPage", () => {
     expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
   });
 
+  it("has no private beta tag or waitlist button", () => {
+    expect(textOf(LandingPage)).not.toMatch(/private beta/i);
+    expect(screen.queryByRole("button", { name: /waitlist/i })).not.toBeInTheDocument();
+  });
+
   it("joins the waitlist without showing a count", async () => {
     waitlistService.addToWaitlist.mockResolvedValue({ success: true, waitlistCount: 7648 });
     const text = () => document.body.textContent;
     render(<MemoryRouter><LandingPage /></MemoryRouter>);
     fireEvent.change(screen.getByPlaceholderText(/email address/i), { target: { value: "owner@example.com" } });
-    fireEvent.click(screen.getByRole("button", { name: "Join Private Beta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Get early access" }));
     expect(await screen.findByText("You're on the list.")).toBeInTheDocument();
     expect(waitlistService.addToWaitlist).toHaveBeenCalledWith("owner@example.com");
     expect(text()).not.toMatch(/7,?648/);
@@ -55,7 +60,7 @@ describe("LandingPage", () => {
     waitlistService.addToWaitlist.mockResolvedValue({ success: false, message: "You're already on our waitlist!" });
     render(<MemoryRouter><LandingPage /></MemoryRouter>);
     fireEvent.change(screen.getByPlaceholderText(/email address/i), { target: { value: "owner@example.com" } });
-    fireEvent.click(screen.getByRole("button", { name: "Join Private Beta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Get early access" }));
     expect(await screen.findByText(/already on our waitlist/)).toBeInTheDocument();
   });
 });
