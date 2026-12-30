@@ -1,6 +1,10 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { buildUrl, API_ENDPOINTS } from "../config/api";
+// ADDED (popups)
+import { toast } from "sonner";
+import InlineError from "./common/InlineError";
+import { friendlyError } from "../utils/friendlyError";
 import { useBusiness } from "../context/BusinessContext";
 
 // Utility to strip HTML and show clean text
@@ -82,6 +86,7 @@ const EmailTemplateVisualEditor = ({ template, onSave, onCancel }) => {
   const { selectedBusiness } = useBusiness();
   const [activeTab, setActiveTab] = useState("content"); // 'content' or 'styling'
   const [loading, setLoading] = useState(false);
+  const [saveError, setSaveError] = useState(""); // ADDED (popups): shown above the save buttons
   const [orgStyle, setOrgStyle] = useState(null);
   const [previewHtml, setPreviewHtml] = useState("");
 
@@ -333,13 +338,14 @@ const EmailTemplateVisualEditor = ({ template, onSave, onCancel }) => {
   const handleSaveStyling = async () => {
     try {
       setLoading(true);
+      setSaveError(""); // ADDED (popups)
       await axios.put(buildUrl("/api/v1/email-template-styles"), styling, {
         headers: getAuthHeaders(),
       });
-      alert("Styling saved successfully!");
+      toast.success("Email style saved"); // CHANGED (popups): toast instead of a browser alert
     } catch (error) {
       console.error("Error saving styling:", error);
-      alert("Failed to save styling");
+      setSaveError(friendlyError(error, "Couldn't save the email style. Try again.")); // CHANGED (popups)
     } finally {
       setLoading(false);
     }
@@ -362,7 +368,7 @@ const EmailTemplateVisualEditor = ({ template, onSave, onCancel }) => {
       }
     } catch (error) {
       console.error("Error saving template:", error);
-      alert("Failed to save template");
+      setSaveError(friendlyError(error, "Couldn't save the template. Try again.")); // CHANGED (popups)
     } finally {
       setLoading(false);
     }
@@ -918,6 +924,12 @@ Thanks!"
         </div>
       </div>
 
+      {/* ADDED (popups): save errors show here instead of in a browser alert */}
+      {saveError && (
+        <div className="bg-white border-t border-gray-200 px-6 pt-4">
+          <InlineError message={saveError} onDismiss={() => setSaveError("")} />
+        </div>
+      )}
       {/* Action Buttons */}
       <div className="bg-white border-t border-gray-200 px-6 py-4 flex justify-between">
         <button

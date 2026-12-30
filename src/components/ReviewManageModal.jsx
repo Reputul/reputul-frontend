@@ -5,6 +5,7 @@ import axios from 'axios';
 import { buildUrl, API_ENDPOINTS } from '../config/api';
 import { useAuth } from '../context/AuthContext';
 import ReviewerAvatar from "./ReviewerAvatar"; // ADDED (reviewer photos)
+import { toast } from 'sonner'; // ADDED (popups)
 
 // ADDED (post replies from Reputul): the review's Facebook link, only if it really is an https Facebook URL
 export const safeFacebookUrl = (url) =>
@@ -397,7 +398,7 @@ const ReviewManageModal = ({ review, isOpen, onClose, businessName, business, on
         await navigator.clipboard.writeText(
           `${shareData.title}\n${shareData.text}\n${shareData.url}`
         );
-        alert('Review details copied to clipboard!');
+        toast.success('Review copied. Paste it wherever you want to share it.'); // CHANGED (popups): toast instead of a browser alert
       }
     } catch (err) {
       if (err.name !== 'AbortError') {

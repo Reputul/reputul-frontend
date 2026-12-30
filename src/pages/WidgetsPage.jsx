@@ -5,6 +5,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useBusiness } from "../context/BusinessContext"; // ADDED
 import { toast } from "sonner";
+import { useConfirm } from "../components/common/ConfirmDialog"; // ADDED (popups)
 import axios from "axios";
 import { API_ENDPOINTS, buildUrl } from "../config/api";
 
@@ -21,6 +22,7 @@ const WidgetsPage = () => {
 
   // State
   const [widgets, setWidgets] = useState([]);
+  const [askConfirm, confirmDialog] = useConfirm(); // ADDED (popups)
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -137,13 +139,20 @@ const WidgetsPage = () => {
   };
 
   const handleDeleteWidget = async (widgetId) => {
-    if (!window.confirm("Are you sure you want to delete this widget?")) return;
+    // CHANGED (popups): ConfirmDialog instead of a browser confirm
+    const ok = await askConfirm({
+      title: "Delete this widget?",
+      message: "It stops showing on any website it's embedded in. This can't be undone.",
+      confirmLabel: "Delete widget",
+      tone: "danger",
+    });
+    if (!ok) return;
 
     try {
       await axios.delete(buildUrl(`/api/v1/widgets/${widgetId}`), {
         headers: { Authorization: `Bearer ${token}` },
       });
-      toast.success("Widget deleted successfully!");
+      toast.success("Widget deleted"); // CHANGED (popups): plain copy
       fetchWidgets();
     } catch (error) {
       console.error("Error deleting widget:", error);
@@ -640,6 +649,7 @@ const WidgetsPage = () => {
           </div>
         )}
       </div>
+      {confirmDialog /* ADDED (popups) */}
     </div>
   );
 };

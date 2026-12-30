@@ -4,6 +4,10 @@ import axios from 'axios';
 import { buildUrl } from '../config/api';
 import { useAuth } from '../context/AuthContext';
 import ReviewerAvatar from "./ReviewerAvatar"; // ADDED (reviewer photos)
+// ADDED (popups)
+import { toast } from 'sonner';
+import InlineError from './common/InlineError';
+import { friendlyError } from '../utils/friendlyError';
 
 /**
  * Modal for replying to customer reviews
@@ -24,6 +28,7 @@ const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
   const [sending, setSending] = useState(false);
   // ADDED (Facebook replies): the Page's current reply was written on Facebook, which Reputul isn't allowed to edit
   const [notEditable, setNotEditable] = useState(false);
+  const [replyError, setReplyError] = useState(''); // ADDED (popups): shown under the reply box
 
   // Check if this is Facebook (requires external reply)
   const isFacebookReview = review.source?.toLowerCase() === 'facebook';
@@ -64,10 +69,12 @@ const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
   // Handle send reply (for Google and internal reviews)
   // CHANGED (Facebook replies): asNewReply posts a fresh Facebook comment instead of editing the current reply
   const handleSendReply = async (asNewReply = false) => {
+    // CHANGED (popups): inline under the reply box instead of a browser alert
     if (!replyText.trim()) {
-      alert('Please enter a reply message');
+      setReplyError('Write a reply first.');
       return;
     }
+    setReplyError('');
 
     setSending(true);
 
@@ -81,9 +88,10 @@ const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
       // Check if it was posted to the platform
       if (response.data.postedToPlatform) {
         // CHANGED (Facebook reviews): name the platform the reply went to
-        alert(`✅ Reply posted to ${platformLabel || 'the review site'} successfully!`);
+        // CHANGED (popups): toast instead of a browser alert
+        toast.success(`Reply posted to ${platformLabel || 'the review site'}`);
       } else {
-        alert('✅ Reply saved locally!');
+        toast.success('Reply saved in Reputul');
       }
       
       onReplySuccess();
@@ -98,8 +106,8 @@ const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
       }
       
       // Show more specific error message
-      const errorMsg = error.response?.data?.error || 'Failed to post reply. Please try again.';
-      alert(errorMsg);
+      // CHANGED (popups): inline under the reply box; the server's sentence only, never a bare code
+      setReplyError(friendlyError(error, "Couldn't post your reply. Try again."));
     } finally {
       setSending(false);
     }
@@ -284,9 +292,11 @@ const ReplyReviewModal = ({ review, business, onClose, onReplySuccess }) => {
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
                     placeholder="Write your reply here..."
+                    aria-describedby={replyError ? 'reply-review-error' : undefined} // ADDED (popups)
                     rows={6}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
                   />
+                  <InlineError id="reply-review-error" message={replyError} className="mt-2" /> {/* ADDED (popups) */}
                   <div className="flex justify-between items-center mt-2">
                     <p className="text-sm text-gray-500">
                       {replyText.length} characters

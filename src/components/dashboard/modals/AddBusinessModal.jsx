@@ -1,5 +1,7 @@
 import React from 'react';
 import BusinessLogoUpload from '../../business/BusinessLogoUpload';
+import InlineError from '../../common/InlineError'; // ADDED (popups)
+import UpgradePrompt from '../../plan/UpgradePrompt'; // ADDED (popups)
 
 const AddBusinessModal = ({ 
   showAddBusiness, 
@@ -8,7 +10,9 @@ const AddBusinessModal = ({
   handleBusinessChange, 
   handleCreateBusiness,
   businesses,
-  fetchBusinesses 
+  fetchBusinesses,
+  error, // ADDED (popups): shown above the buttons instead of a browser alert
+  blocked, // ADDED (popups): plan limit, shown as the UpgradePrompt
 }) => {
   if (!showAddBusiness) return null;
 
@@ -77,6 +81,8 @@ const AddBusinessModal = ({
             </div>
           )}
 
+          <InlineError message={error} className="mt-6" /> {/* ADDED (popups) */}
+          <UpgradePrompt error={blocked} className="mt-6" /> {/* ADDED (popups) */}
           <div className="flex space-x-3 mt-6">
             <button
               type="submit"

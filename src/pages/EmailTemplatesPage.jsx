@@ -4,6 +4,7 @@ import { renderTrustedHtml } from "../utils/sanitizer";
 import { API_ENDPOINTS, buildUrl } from '../config/api';
 import { useBusiness } from "../context/BusinessContext"; // ADDED
 import EmailTemplateVisualEditor from '../components/EmailTemplateVisualEditor';
+import { useConfirm } from "../components/common/ConfirmDialog"; // ADDED (popups)
 
 // Email preview styles
 const emailPreviewStyles = `
@@ -70,6 +71,7 @@ const EmailTemplatesPage = () => {
   const { selectedBusiness } = useBusiness(); // ADDED - Get selected business from context
   
   const [templates, setTemplates] = useState([]);
+  const [askConfirm, confirmDialog] = useConfirm(); // ADDED (popups)
   const [templateTypes, setTemplateTypes] = useState([]);
   const [templateStats, setTemplateStats] = useState({});
   const [showVisualEditor, setShowVisualEditor] = useState(false);
@@ -331,9 +333,15 @@ const EmailTemplatesPage = () => {
   };
 
   const handleDeleteTemplate = async (templateId) => {
-    if (!window.confirm("Are you sure you want to delete this template?")) {
-      return;
-    }
+    // CHANGED (popups): ConfirmDialog instead of a browser confirm
+    const templateName = templates.find((t) => t.id === templateId)?.name;
+    const ok = await askConfirm({
+      title: templateName ? `Delete "${templateName}"?` : "Delete this template?",
+      message: "Emails already sent aren't affected. This can't be undone.",
+      confirmLabel: "Delete template",
+      tone: "danger",
+    });
+    if (!ok) return;
 
     try {
       setLoading(true);
@@ -1042,6 +1050,7 @@ const EmailTemplatesPage = () => {
           </div>
         )}
       </div>
+      {confirmDialog /* ADDED (popups) */}
     </>
   );
 };

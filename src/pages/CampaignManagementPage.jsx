@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import axios from "axios";
 import { useAuth } from "../context/AuthContext";
 import { toast } from 'sonner';
+import { useConfirm } from '../components/common/ConfirmDialog'; // ADDED (popups)
 import { buildUrl, API_ENDPOINTS } from "../config/api";
 import CampaignSequenceBuilder from "../components/campaigns/CampaignSequenceBuilder";
 import CampaignExecutionModal from "../components/campaigns/CampaignExecutionModal";
@@ -13,6 +14,7 @@ const CampaignManagementPage = () => {
   const { token } = useAuth();
   const [loading, setLoading] = useState(true);
   const [sequences, setSequences] = useState([]);
+  const [askConfirm, confirmDialog] = useConfirm(); // ADDED (popups)
   const [executions, setExecutions] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [selectedSequence, setSelectedSequence] = useState(null);
@@ -67,17 +69,21 @@ const CampaignManagementPage = () => {
   };
 
   const handleDeleteSequence = async (sequenceId) => {
-    if (
-      !window.confirm("Are you sure you want to delete this campaign sequence?")
-    ) {
-      return;
-    }
+    // CHANGED (popups): ConfirmDialog instead of a browser confirm
+    const sequenceName = sequences.find((s) => s.id === sequenceId)?.name;
+    const ok = await askConfirm({
+      title: sequenceName ? `Delete "${sequenceName}"?` : "Delete this campaign?",
+      message: "The campaign and its steps are deleted. Messages already sent aren't affected. This can't be undone.",
+      confirmLabel: "Delete campaign",
+      tone: "danger",
+    });
+    if (!ok) return;
 
     try {
       await axios.delete(buildUrl(`/api/v1/campaigns/sequences/${sequenceId}`), {
         headers: { Authorization: `Bearer ${token}` },
       });
-      toast.success("Campaign sequence deleted successfully");
+      toast.success("Campaign deleted"); // CHANGED (popups): plain copy
       fetchData();
     } catch (error) {
       console.error("Error deleting sequence:", error);
@@ -469,6 +475,7 @@ const CampaignManagementPage = () => {
           onStart={handleStartCampaignForSequence}
         />
       )}
+      {confirmDialog /* ADDED (popups) */}
     </div>
   );
 };

@@ -1,4 +1,7 @@
 import React, { useState } from 'react';
+// ADDED (popups)
+import { useConfirm } from '../common/ConfirmDialog';
+import InlineError from '../common/InlineError';
 
 /**
  * CampaignSequenceList Component
@@ -27,6 +30,8 @@ const CampaignSequenceList = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [sortBy, setSortBy] = useState('name');
+  const [listError, setListError] = useState(''); // ADDED (popups)
+  const [askConfirm, confirmDialog] = useConfirm(); // ADDED (popups)
 
   // Filter and sort sequences
   const filteredSequences = sequences.filter(sequence => {
@@ -66,12 +71,19 @@ const CampaignSequenceList = ({
   };
 
   const handleDelete = async (sequence) => {
+    // CHANGED (popups): inline message and ConfirmDialog instead of browser popups
     if (sequence.isDefault) {
-      alert('Cannot delete the default campaign sequence');
+      setListError(`"${sequence.name}" is your default campaign. Make another campaign the default before deleting it.`);
       return;
     }
+    setListError('');
     
-    if (window.confirm(`Are you sure you want to delete "${sequence.name}"?`)) {
+    if (await askConfirm({
+      title: `Delete "${sequence.name}"?`,
+      message: "The campaign and its steps are deleted. Messages already sent aren't affected. This can't be undone.",
+      confirmLabel: 'Delete campaign',
+      tone: 'danger',
+    })) {
       if (onDelete) {
         await onDelete(sequence.id);
       }
@@ -109,6 +121,7 @@ const CampaignSequenceList = ({
           </button>
         </div>
 
+        <InlineError message={listError} onDismiss={() => setListError('')} className="mb-4" /> {/* ADDED (popups) */}
         {/* Filters and Search */}
         <div className="flex flex-col sm:flex-row gap-4">
           <div className="flex-1">
@@ -272,6 +285,7 @@ const CampaignSequenceList = ({
           </div>
         </div>
       )}
+      {confirmDialog /* ADDED (popups) */}
     </div>
   );
 };

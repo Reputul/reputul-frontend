@@ -1,10 +1,15 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+// ADDED (popups)
+import { useConfirm } from '../common/ConfirmDialog';
+import InlineError from '../common/InlineError';
 
 const InteractiveCampaignBuilder = ({ campaign, onSave, onClose }) => {
   const { token } = useAuth();
   const [steps, setSteps] = useState(campaign.steps || []);
   const [saving, setSaving] = useState(false);
+  const [stepError, setStepError] = useState(''); // ADDED (popups)
+  const [askConfirm, confirmDialog] = useConfirm(); // ADDED (popups)
 
   // Add new step after a specific index
   const handleAddStep = (afterIndex) => {
@@ -46,13 +51,20 @@ const InteractiveCampaignBuilder = ({ campaign, onSave, onClose }) => {
   };
 
   // Delete step
-  const handleDeleteStep = (index) => {
+  // CHANGED (popups): inline message and ConfirmDialog instead of browser popups
+  const handleDeleteStep = async (index) => {
     if (steps.length <= 1) {
-      alert('Campaign must have at least one step');
+      setStepError('A campaign needs at least one step. Add another step before deleting this one.');
       return;
     }
+    setStepError('');
 
-    const confirmed = window.confirm('Delete this step?');
+    const confirmed = await askConfirm({
+      title: `Delete step ${index + 1}?`,
+      message: 'The steps after it move up. Nothing changes until you save the campaign.',
+      confirmLabel: 'Delete step',
+      tone: 'danger',
+    });
     if (!confirmed) return;
 
     const updatedSteps = steps.filter((_, idx) => idx !== index);
@@ -147,6 +159,7 @@ const InteractiveCampaignBuilder = ({ campaign, onSave, onClose }) => {
         {/* Campaign Flow - Scrollable */}
         <div className="flex-1 overflow-y-auto p-8 bg-gray-50">
           <div className="max-w-2xl mx-auto space-y-4">
+            <InlineError message={stepError} onDismiss={() => setStepError('')} /> {/* ADDED (popups) */}
             {steps.map((step, index) => (
               <div key={step.id || `step-${index}`}>
                 {/* Step Card */}
@@ -304,6 +317,7 @@ const InteractiveCampaignBuilder = ({ campaign, onSave, onClose }) => {
           </button>
         </div>
       </div>
+      {confirmDialog /* ADDED (popups) */}
     </div>
   );
 };

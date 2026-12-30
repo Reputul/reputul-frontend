@@ -7,6 +7,9 @@ import axios from "axios";
 import ReplyReviewModal, { facebookReviewLink } from "./ReplyReviewModal";
 
 vi.mock("axios");
+// CHANGED (popups): success shows as a sonner toast instead of window.alert
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+import { toast } from "sonner";
 vi.mock("../context/AuthContext", () => ({ useAuth: () => ({ token: "t" }) }));
 
 const business = { id: 3, name: "Duckweed Digital Solutions" };
@@ -38,7 +41,8 @@ describe("ReplyReviewModal", () => {
       { responseText: "Thanks Pat!" },
       expect.anything()
     );
-    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith("✅ Reply posted to Facebook successfully!"));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Reply posted to Facebook")); // CHANGED (popups)
+    expect(alertSpy).not.toHaveBeenCalled();
     expect(onReplySuccess).toHaveBeenCalled();
     alertSpy.mockRestore();
   });
@@ -109,5 +113,20 @@ describe("ReplyReviewModal", () => {
     expect(facebookReviewLink({ sourceReviewUrl: "javascript:alert(1)" })).toBeNull();
     expect(facebookReviewLink({ sourceReviewUrl: "https://evil.example/facebook.com/1" })).toBeNull();
     expect(facebookReviewLink({})).toBeNull();
+  });
+});
+
+// ADDED (popups): errors show under the reply box, in plain words, never as a browser alert
+describe("ReplyReviewModal errors", () => {
+  afterEach(() => vi.clearAllMocks());
+
+  it("shows the server's sentence, not a bare code", async () => {
+    axios.post.mockRejectedValueOnce({ response: { status: 500, data: { error: "INTERNAL_ERROR" } } });
+    render(<ReplyReviewModal review={{ ...base, source: "facebook", canReplyOnPlatform: true }} business={business} onClose={vi.fn()} onReplySuccess={vi.fn()} />);
+    await userEvent.type(screen.getByPlaceholderText(/write your reply/i), "Thanks!");
+    await userEvent.click(screen.getByRole("button", { name: /post to facebook/i }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't post your reply. Try again.");
+    expect(alert).not.toHaveTextContent("INTERNAL_ERROR");
   });
 });

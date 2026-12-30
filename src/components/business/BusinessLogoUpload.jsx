@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import axios from 'axios';
 import { useAuth } from '../../context/AuthContext';
 import { toast } from 'sonner';
+import { useConfirm } from '../common/ConfirmDialog'; // ADDED (popups)
 import { buildUrl } from '../../config/api';
 
 const BusinessLogoUpload = ({ business, onLogoUpdated }) => {
@@ -75,12 +76,19 @@ const BusinessLogoUpload = ({ business, onLogoUpdated }) => {
     }
   };
 
+  const [askConfirm, confirmDialog] = useConfirm(); // ADDED (popups)
+
   const handleDelete = async () => {
     if (!business?.id) return;
     
-    if (!window.confirm('Are you sure you want to delete this logo?')) {
-      return;
-    }
+    // CHANGED (popups): ConfirmDialog instead of a browser confirm
+    const ok = await askConfirm({
+      title: 'Delete this logo?',
+      message: 'Your emails and review page will show your business name instead until you upload a new one.',
+      confirmLabel: 'Delete logo',
+      tone: 'danger',
+    });
+    if (!ok) return;
 
     try {
       await axios.delete(buildUrl(`/api/v1/businesses/${business.id}/logo`), {
@@ -88,7 +96,7 @@ const BusinessLogoUpload = ({ business, onLogoUpdated }) => {
       });
 
       setPreview(null);
-      toast.success('Logo deleted successfully');
+      toast.success('Logo deleted'); // CHANGED (popups): plain copy
       
       if (onLogoUpdated) {
         onLogoUpdated({ ...business, logoUrl: null, logoFilename: null });
@@ -179,6 +187,7 @@ const BusinessLogoUpload = ({ business, onLogoUpdated }) => {
           <li>• Recommended: 200x50px or similar</li>
         </ul>
       </div>
+      {confirmDialog /* ADDED (popups) */}
     </div>
   );
 };
