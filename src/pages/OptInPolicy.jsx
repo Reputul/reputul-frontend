@@ -171,7 +171,8 @@ const OptInPolicy = () => {
                 <div className="space-y-2 text-gray-700">
                   <p><strong>Email:</strong> <a href="mailto:support@reputul.com" className="text-blue-600 hover:text-blue-800">support@reputul.com</a></p>
                   <p><strong>Website:</strong> <a href="https://reputul.com" className="text-blue-600 hover:text-blue-800">reputul.com</a></p>
-                  <p><strong>Address:</strong>Castle Rock, Colorado</p>
+                  {/* CHANGED (truthful marketing): real address; Twilio checks it, so keep it the same as the homepage footer */}
+                  <p><strong>Address:</strong> Denver, CO</p>
                 </div>
               </div>
             </section>
