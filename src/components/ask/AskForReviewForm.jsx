@@ -10,7 +10,7 @@ import { getPlanLimitError, notifyPlanChanged } from "../../api/planApi";
 import { askForReview, previewAsk, askErrorMessage } from "../../api/askApi";
 import { WHEN_OPTIONS, sendAtFor, formatSendTime, localInputValue, channelWords } from "./sendTimes";
 import TextConsentFields from "../customers/TextConsentFields"; // ADDED (text consent)
-import { TEXTING_OFF } from "../customers/textConsent";
+import TextingOffNote from "../texting/TextingOffNote"; // CHANGED (texting setup): was the words alone, now with a link
 import { browserTimeZone } from "../../utils/timeZones"; // ADDED (sms quiet hours)
 
 const METHODS = [
@@ -229,7 +229,7 @@ const AskForReviewForm = ({ token, business, onDone, onSent, autoFocus = true })
             <Mail size={18} className="text-[#7d2ae8] shrink-0 mt-0.5" aria-hidden="true" />
             <p className="text-sm text-slate-700">
               <span className="font-medium text-slate-900">Email.</span>{" "}
-              {previewError ? "We couldn't check whether you can text right now, so this goes by email." : TEXTING_OFF}
+              {previewError ? "We couldn't check whether you can text right now, so this goes by email." : <TextingOffNote onLeave={onDone} />}
             </p>
           </div>
         )}

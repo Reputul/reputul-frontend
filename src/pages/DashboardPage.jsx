@@ -33,6 +33,7 @@ import {
 import { computeDashboardStats, friendlyAge, requestFunnel, sourceLabel } from "../components/dashboard/dashboardStats";
 import GoogleRatingCard from "../components/google/GoogleRatingCard"; // ADDED (Google sync)
 import GoogleConnectionModal from "../components/settings/GoogleConnectionModal"; // ADDED (Google listing choice)
+import TextingCard from "../components/texting/TextingCard"; // ADDED (texting setup)
 import ReputationSummaryCard from "../components/dashboard/ReputationSummaryCard"; // ADDED (ai-summary)
 
 // Modals
@@ -389,6 +390,8 @@ const DashboardPage = () => {
             </button>
           </div>
         )}
+
+        <TextingCard token={token} businessId={selectedBusiness.id} />
 
         {/* ADDED (ai-summary): reputation check-up. New accounts see the setup checklist instead. */}
         {(loadingAny || setupDone) && (

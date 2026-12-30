@@ -8,6 +8,7 @@ import { buildUrl } from "../config/api";
 // ADDED (text consent)
 import { askErrorMessage } from "../api/askApi";
 import useTextingOn from "../hooks/useTextingOn";
+import TextingOffNote from "../components/texting/TextingOffNote"; // ADDED (texting setup)
 import TextConsentFields, { ConsentMethodSelect } from "../components/customers/TextConsentFields";
 import MarkAgreedModal from "../components/customers/MarkAgreedModal";
 import ImportCustomersModal from "../components/customers/ImportCustomersModal";
@@ -17,7 +18,6 @@ import {
   CONFIRM_AGREED,
   consentStatus,
   methodLabel,
-  TEXTING_OFF,
 } from "../components/customers/textConsent";
 
 // ADDED (STOP lock): the customer replied STOP, so only they can turn texts back on (the server refuses too).
@@ -1226,7 +1226,7 @@ const CustomerManagementPage = () => {
                   )}
                 </div>
                 {/* ADDED (text consent) */}
-                {textingOn === false && <p className="mt-2 text-sm text-gray-600">{TEXTING_OFF}</p>}
+                {textingOn === false && <p className="mt-2 text-sm text-gray-600"><TextingOffNote /></p>}
 
                 {/* SMS eligibility feedback */}
                 {deliveryMethod === "SMS" && (

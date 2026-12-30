@@ -1,5 +1,6 @@
 import React from 'react';
 import BusinessLogoUpload from '../../business/BusinessLogoUpload';
+import { INDUSTRIES } from '../../../utils/industries'; // ADDED (texting setup)
 
 const AddBusinessModal = ({ 
   showAddBusiness, 
@@ -39,9 +40,16 @@ const AddBusinessModal = ({
               value={newBusiness.industry}
               onChange={handleBusinessChange}
               placeholder="Industry (e.g., Plumbing, Auto Repair)"
+              list="industry-choices"
               required
               className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-all duration-200"
             />
+            {/* ADDED (texting setup): suggests the industries in our list; anything else can still be typed */}
+            <datalist id="industry-choices">
+              {INDUSTRIES.filter((i) => i.value !== "OTHER").map((i) => (
+                <option key={i.value} value={i.label} />
+              ))}
+            </datalist>
             <input
               type="text"
               name="phone"

@@ -13,7 +13,7 @@ import UpgradePrompt from "../components/plan/UpgradePrompt";
 import AskForReviewModal from "../components/ask/AskForReviewModal";
 import ScheduledRequests from "../components/ask/ScheduledRequests";
 import useTextingOn from "../hooks/useTextingOn"; // ADDED (text consent)
-import { TEXTING_OFF } from "../components/customers/textConsent";
+import TextingOffNote from "../components/texting/TextingOffNote"; // CHANGED (texting setup)
 import { BTN_PRIMARY, BTN_OUTLINE } from "../components/dashboard/DashboardSections";
 
 const ReviewRequestsPage = () => {
@@ -911,7 +911,7 @@ const ReviewRequestsPage = () => {
                 )}
               </div>
               <p className="text-sm text-gray-600 mt-2">
-                {textingOn === false && <span className="block mb-1">{TEXTING_OFF}</span>}
+                {textingOn === false && <span className="block mb-1"><TextingOffNote /></span>}
                 {deliveryMethod === "EMAIL"
                   ? "📧 Emails include all review platforms and route via feedback gate"
                   : "📱 SMS sends short link to Google-compliant feedback gate"}

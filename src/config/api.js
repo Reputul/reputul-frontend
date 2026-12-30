@@ -69,6 +69,17 @@ const API_CONFIG = {
       IMPORTS: "/api/v1/customers/imports", // ADDED (customer import)
       TEST: "/api/v1/customers/test",
     },
+    // ADDED (texting setup)
+    TEXTING: {
+      CURRENT: "/api/v1/texting-requests/current",
+      REQUESTS: "/api/v1/texting-requests",
+      BY_ID: (id) => `/api/v1/texting-requests/${id}`,
+      PROOFS: "/api/v1/texting-proofs",
+      PROOF_IMAGE: (proofToken) => `/api/v1/public/texting-proofs/${proofToken}`,
+      ADMIN: "/api/v1/admin/texting-requests",
+      ADMIN_BY_ID: (id) => `/api/v1/admin/texting-requests/${id}`,
+      ADMIN_EIN: (id) => `/api/v1/admin/texting-requests/${id}/ein-views`,
+    },
     CONTACTS: {
       LIST: "/api/v1/contacts",
       BY_ID: (id) => `/api/v1/contacts/${id}`,

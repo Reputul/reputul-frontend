@@ -45,6 +45,15 @@ const TextConsentFields = ({ agreed, method, onChange, disabled = false, help, l
               {help}
             </p>
           )}
+          {/* ADDED (texting setup): a new tab, so a half-filled form isn't lost */}
+          <a
+            href="/settings/texting#why"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-1 inline-block text-sm font-medium text-[#7d2ae8] hover:text-purple-700 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+          >
+            Why do I need this?<span className="sr-only"> (opens in a new tab)</span>
+          </a>
         </div>
       </div>
       {agreed && !disabled && (
