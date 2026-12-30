@@ -10,8 +10,6 @@ import {
   Clock,
   Layers,
   Reply,
-  Menu,
-  X,
   Smartphone,
   Mail
 } from "lucide-react";
@@ -65,8 +63,6 @@ const LandingPage = () => {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
-  
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -92,62 +88,13 @@ const LandingPage = () => {
     }
   };
 
-  const scrollToWaitlist = () => {
-    document.getElementById("waitlist")?.scrollIntoView({ behavior: "smooth" });
-    setMobileMenuOpen(false);
-  };
-
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900 selection:bg-[#7d2ae8] selection:text-white">
       
-      {/* --- NAV --- */}
-      <nav className="fixed w-full z-50 bg-white/90 backdrop-blur-md border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-20">
-            {/* Logo */}
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 bg-[#7d2ae8] rounded-lg flex items-center justify-center text-white font-bold text-xl shadow-lg shadow-purple-200">
-                R
-              </div>
-              <span className="text-xl font-bold tracking-tight text-slate-900">Reputul</span>
-            </div>
-
-            {/* Desktop Actions */}
-            <div className="hidden md:flex items-center gap-6">
-              <button onClick={scrollToWaitlist} className="text-sm font-medium text-slate-600 hover:text-[#7d2ae8] transition-colors">
-                How it Works
-              </button>
-              <button onClick={scrollToWaitlist} className="text-sm font-medium text-slate-600 hover:text-[#7d2ae8] transition-colors">
-                Founder's Offer
-              </button>
-              <button 
-                onClick={scrollToWaitlist}
-                className="bg-slate-900 hover:bg-slate-800 text-white px-5 py-2.5 rounded-lg text-sm font-semibold transition-all shadow-lg shadow-slate-900/20 hover:shadow-slate-900/30 hover:-translate-y-0.5"
-              >
-                Get Early Access
-              </button>
-            </div>
-
-            {/* Mobile Toggle */}
-            <div className="md:hidden">
-              <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="p-2 text-slate-600">
-                {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Mobile Menu */}
-        {mobileMenuOpen && (
-          <div className="md:hidden bg-white border-b border-slate-200 p-4 space-y-4 shadow-xl">
-            <button onClick={scrollToWaitlist} className="block w-full text-left py-2 font-medium text-slate-600">How it Works</button>
-            <button onClick={scrollToWaitlist} className="block w-full text-left py-2 font-medium text-slate-600">Features</button>
-          </div>
-        )}
-      </nav>
+      {/* CHANGED (one header): removed this page's own menu and logo; App.jsx already shows the shared Navbar here */}
 
       {/* --- HERO SECTION --- */}
-      <section className="pt-32 pb-20 lg:pt-40 lg:pb-32 overflow-hidden relative">
+      <section className="pt-12 pb-20 lg:pt-20 lg:pb-32 overflow-hidden relative">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="grid lg:grid-cols-2 gap-12 lg:gap-8 items-center">
             

@@ -1,23 +1,11 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Shield, Lock, Eye, FileText, ArrowLeft, Link2, Trash2 } from 'lucide-react';
+import { Shield, Lock, Eye, FileText, Link2, Trash2 } from 'lucide-react';
 
 const PrivacyPolicyPage = () => {
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900 selection:bg-[#7d2ae8] selection:text-white">
-      {/* Navigation */}
-      <nav className="bg-white border-b border-slate-200 sticky top-0 z-50">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2">
-            <img src="/assets/logos/reputul-logo.svg" alt="Reputul" className="h-8 w-auto" />
-            <span className="text-xl font-bold tracking-tight text-slate-900">Reputul</span>
-          </Link>
-          <Link to="/" className="text-sm font-medium text-slate-600 hover:text-[#7d2ae8] flex items-center gap-1">
-            <ArrowLeft size={16} />
-            Back to Home
-          </Link>
-        </div>
-      </nav>
+      {/* CHANGED (one header): removed this page's own bar and logo; App.jsx already shows the shared Navbar here */}
 
       {/* Header */}
       <div className="bg-slate-900 text-white py-16">
@@ -149,7 +137,7 @@ const PrivacyPolicyPage = () => {
                   href="https://myaccount.google.com/permissions"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[#7d2ae8] hover:underline"
+                  className="text-[#7d2ae8] hover:underline break-words" // CHANGED (phones): wrap, so the page doesn't scroll sideways
                 >
                   myaccount.google.com/permissions
                 </a>.

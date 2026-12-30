@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import LandingPage from "./LandingPage";
 import OptInPolicy from "./OptInPolicy";
 import PrivacyPolicyPage from "./PrivacyPolicyPage";
+import TermsOfServicePage from "./TermsOfServicePage";
 import waitlistService from "../api/WaitlistService";
 
 vi.mock("../api/WaitlistService", () => ({
@@ -40,6 +41,13 @@ describe("LandingPage", () => {
     expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
   });
 
+  // ADDED (one header): App.jsx shows the shared Navbar above this page, so the page must not add its own
+  it("doesn't add a second header", () => {
+    render(<MemoryRouter><LandingPage /></MemoryRouter>);
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+    expect(screen.getAllByAltText("Reputul")).toHaveLength(1); // footer logo
+  });
+
   it("has no private beta tag or waitlist button", () => {
     expect(textOf(LandingPage)).not.toMatch(/private beta/i);
     expect(screen.queryByRole("button", { name: /waitlist/i })).not.toBeInTheDocument();
@@ -71,6 +79,18 @@ describe("page title and description", () => {
     expect(html).toContain("<title>Reputul - Review Management for Local Service Businesses</title>");
     expect(html).not.toMatch(/contractors|3x more|before it hurts/i);
   });
+});
+
+describe("legal pages", () => {
+  // ADDED (one header): the shared Navbar is the only header here too
+  it.each([["Privacy Policy", PrivacyPolicyPage], ["Terms of Service", TermsOfServicePage]])(
+    "%s doesn't add a second header", (title, Page) => {
+      render(<MemoryRouter><Page /></MemoryRouter>);
+      expect(screen.getByRole("heading", { level: 1, name: title })).toBeInTheDocument();
+      expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+      expect(screen.queryByAltText("Reputul")).not.toBeInTheDocument();
+    }
+  );
 });
 
 describe("PrivacyPolicyPage", () => {
