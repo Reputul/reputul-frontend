@@ -839,9 +839,7 @@ const ContactsPage = () => {
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                               <div className="flex space-x-2">
-                                <span title={`SMS: ${contact.smsConsent === null ? 'Unknown' : contact.smsConsent ? 'Yes' : 'No'}`} className={getConsentColor(contact.smsConsent)}>
-                                  📱{getConsentDisplay(contact.smsConsent)}
-                                </span>
+                                {/* CHANGED (text consent): SMS consent hidden here; it isn't used for sending */}
                                 <span title={`Email: ${contact.emailConsent === null ? 'Unknown' : contact.emailConsent ? 'Yes' : 'No'}`} className={getConsentColor(contact.emailConsent)}>
                                   📧{getConsentDisplay(contact.emailConsent)}
                                 </span>

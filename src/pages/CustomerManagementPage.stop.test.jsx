@@ -20,7 +20,8 @@ const sam = {
   tags: [],
   notes: "",
   business: { id: 3, name: "Acme Roofing" },
-  smsOptIn: true, // STOP leaves the earlier opt-in in place
+  smsOptIn: true,
+  smsConsentMethod: "WRITTEN", // STOP leaves the earlier opt-in in place
   smsOptOut: true,
   smsOptOutMethod: "STOP_REPLY",
 };
@@ -32,11 +33,11 @@ const show = async (customer) => {
     return Promise.resolve({ data: [] });
   });
   render(<MemoryRouter><CustomerManagementPage /></MemoryRouter>);
-  await screen.findByTitle("Manage SMS Consent");
+  await screen.findByTitle("Agreed to texts");
 };
 const openEdit = async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Edit Customer" }));
-  return screen.findByRole("checkbox", { name: /consents to receive SMS/i });
+  return screen.findByRole("checkbox", { name: "Agreed to texts" });
 };
 
 describe("CustomerManagementPage: customer replied STOP", () => {
@@ -48,15 +49,15 @@ describe("CustomerManagementPage: customer replied STOP", () => {
 
   it.each(["STOP_REPLY", undefined])("offers no way to turn texts on (method %s)", async (smsOptOutMethod) => {
     await show({ ...sam, smsOptOutMethod });
-    fireEvent.click(screen.getByTitle("Manage SMS Consent"));
+    fireEvent.click(screen.getByTitle("Agreed to texts"));
     expect(screen.getByText(/Sam Lee replied STOP/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /(Re-enable|Enable) SMS Consent/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /mark as agreed|turn texts back on/i })).not.toBeInTheDocument();
   });
 
   it("still lets staff undo an opt-out they recorded", async () => {
     await show({ ...sam, smsOptOutMethod: "MANUAL" });
-    fireEvent.click(screen.getByTitle("Manage SMS Consent"));
-    expect(screen.getByRole("button", { name: "Re-enable SMS Consent" })).toBeInTheDocument();
+    fireEvent.click(screen.getByTitle("Agreed to texts"));
+    expect(screen.getByRole("button", { name: "Turn texts back on" })).toBeInTheDocument();
   });
 
   it("locks the consent box in the edit form, and other changes still save", async () => {

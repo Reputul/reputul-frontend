@@ -24,7 +24,7 @@ const ImportModal = ({ isOpen, onClose, onSuccess }) => {
     { key: 'phone', label: 'Phone', required: false },
     { key: 'lastJobDate', label: 'Last Job Date', required: false },
     { key: 'tags', label: 'Tags (comma-separated)', required: false },
-    { key: 'smsConsent', label: 'SMS Consent (Y/N/Unknown)', required: false },
+    { key: 'smsConsent', label: 'SMS Consent (not used for sending)', required: false },
     { key: 'emailConsent', label: 'Email Consent (Y/N/Unknown)', required: false },
   ];
 
