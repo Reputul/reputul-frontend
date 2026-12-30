@@ -137,7 +137,7 @@ const PrivacyPolicyPage = () => {
                   href="https://myaccount.google.com/permissions"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[#7d2ae8] hover:underline"
+                  className="text-[#7d2ae8] hover:underline break-words" // CHANGED (phones): wrap, so the page doesn't scroll sideways
                 >
                   myaccount.google.com/permissions
                 </a>.
