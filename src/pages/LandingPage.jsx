@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Link } from "react-router-dom"; // Added Link import
 import waitlistService from "../api/WaitlistService";
 import { 
@@ -7,8 +7,9 @@ import {
   TrendingUp, 
   ShieldAlert, 
   MessageSquare, 
-  Zap, 
-  BarChart3, 
+  Clock,
+  Layers,
+  Reply,
   ArrowRight,
   Menu,
   X,
@@ -16,41 +17,57 @@ import {
   Mail
 } from "lucide-react";
 
+// CHANGED (truthful marketing): this page only says what the app does today. No invented ratings, customer
+// counts, spots counters, company names or statistics. If a number goes here, link its source.
+
+const PROBLEMS = [
+  {
+    icon: Clock,
+    title: "It's easy to forget to ask",
+    text: "The job's done, the next one is waiting, and the review request never goes out.",
+  },
+  {
+    icon: MessageSquare,
+    title: "Asking can feel awkward",
+    text: "A short, friendly message does it for you.",
+  },
+  {
+    icon: Layers,
+    title: "Reviews are spread out",
+    text: "Checking Google and Facebook separately makes it easy to miss one that needs a reply.",
+  },
+];
+
+const FEATURES = [
+  {
+    icon: Smartphone,
+    title: "Ask by text or email",
+    text: "When you finish a job or appointment, open \"Ask for a review\", add your customer, and send it now or schedule it for later.",
+  },
+  {
+    icon: CheckCircle,
+    title: "Every customer gets the same choices",
+    text: "Anyone you ask can leave a public review or message you privately. They see every review option, whatever their rating.",
+  },
+  {
+    icon: Star,
+    title: "Google and Facebook together",
+    text: "Connect your Google Business Profile and Facebook Page to see your reviews in one dashboard.",
+  },
+  {
+    icon: Reply,
+    title: "Reply from Reputul",
+    text: "Write your own reply or start from an AI suggestion. Nothing is posted until you approve it.",
+  },
+];
+
 const LandingPage = () => {
   const [email, setEmail] = useState("");
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   
-  // CHANGED: Starting with a realistic "early traction" number
-  const [waitlistCount, setWaitlistCount] = useState(342);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  // Constants for the "Scarcity" logic
-  const TOTAL_BETA_SPOTS = 500;
-  const spotsLeft = Math.max(12, TOTAL_BETA_SPOTS - waitlistCount);
-
-  // --- LOGIC: Waitlist Management ---
-  useEffect(() => {
-    const fetchWaitlistCount = async () => {
-      try {
-        const { count } = await waitlistService.getWaitlistCount();
-        if (count > 0) setWaitlistCount(count);
-      } catch (error) {
-        console.error('Error fetching waitlist count:', error);
-      }
-    };
-    fetchWaitlistCount();
-  }, []);
-
-  useEffect(() => {
-    const interval = setInterval(async () => {
-      if (!isSubmitted && Math.random() < 0.3) {
-        setWaitlistCount((prev) => prev + 1);
-      }
-    }, 45000); 
-    return () => clearInterval(interval);
-  }, [isSubmitted]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -66,7 +83,6 @@ const LandingPage = () => {
       if (result.success) {
         setIsSubmitted(true);
         setEmail("");
-        if (result.waitlistCount) setWaitlistCount(result.waitlistCount);
       } else {
         setError(result.message || "Something went wrong.");
       }
@@ -147,16 +163,16 @@ const LandingPage = () => {
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#7d2ae8] opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-[#7d2ae8]"></span>
                 </span>
-                Only {spotsLeft} beta spots remaining
+                Private beta
               </div>
               
               <h1 className="text-5xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-slate-900 mb-6 leading-[1.1]">
-                Turn Happy Customers Into Your Best <span className="text-[#7d2ae8]">Salespeople.</span>
+                Ask every customer for a review. <span className="text-[#7d2ae8]">Reply in one place.</span>
               </h1>
               
-              {/* CHANGED (review gating): no longer promises to intercept negative feedback */}
+              {/* CHANGED (truthful marketing): describes what the app does, for any local service business */}
               <p className="text-xl text-slate-600 mb-8 leading-relaxed">
-                The automated reputation engine that asks every customer for a review, lets unhappy customers reach you privately, and helps you climb on Google Maps—while you sleep.
+                Reputul helps local service businesses ask for a review when a job or appointment is done, then read and reply to Google and Facebook reviews from one dashboard.
               </p>
 
               <div className="flex flex-col sm:flex-row gap-4 mb-12">
@@ -164,35 +180,23 @@ const LandingPage = () => {
                   onClick={scrollToWaitlist}
                   className="bg-[#7d2ae8] hover:bg-[#6020b0] text-white px-8 py-4 rounded-xl text-lg font-bold transition-all shadow-xl shadow-purple-500/20 hover:shadow-purple-500/40 hover:-translate-y-1 flex items-center justify-center gap-2"
                 >
-                  Secure My Spot
+                  Join the waitlist
                   <ArrowRight size={20} />
                 </button>
-                <div className="flex items-center gap-4 px-6 py-4 rounded-xl bg-white border border-slate-200 shadow-sm">
-                  <div className="flex -space-x-3">
-                    {[1,2,3].map(i => (
-                      <div key={i} className="w-8 h-8 rounded-full bg-slate-200 border-2 border-white flex items-center justify-center text-[10px] font-bold text-slate-500">
-                        {String.fromCharCode(64+i)}
-                      </div>
-                    ))}
-                  </div>
-                  <div className="text-sm font-medium text-slate-600">
-                    <span className="text-slate-900 font-bold">4.9/5</span> from early users
-                  </div>
-                </div>
               </div>
 
-              <div className="flex items-center gap-6 text-sm text-slate-500 font-medium">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-slate-500 font-medium">
                 <div className="flex items-center gap-2">
                   <CheckCircle size={16} className="text-[#7d2ae8]" />
-                  No Credit Card
+                  No credit card to join
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle size={16} className="text-[#7d2ae8]" />
-                  Free Beta Access
+                  Text or email
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle size={16} className="text-[#7d2ae8]" />
-                  5-Min Setup
+                  Google and Facebook
                 </div>
               </div>
             </div>
@@ -202,6 +206,8 @@ const LandingPage = () => {
               <div className="absolute top-0 -right-20 w-72 h-72 bg-[#7d2ae8] rounded-full mix-blend-multiply filter blur-[64px] opacity-20 animate-pulse"></div>
               <div className="absolute bottom-0 -left-20 w-72 h-72 bg-blue-200 rounded-full mix-blend-multiply filter blur-[64px] opacity-30 animate-pulse delay-1000"></div>
 
+              {/* CHANGED (truthful marketing): labeled as an example, no made-up company name */}
+              <p className="relative text-center text-sm font-medium text-slate-500 mb-4">Example</p>
               <div className="relative bg-slate-900 rounded-[2.5rem] p-4 shadow-2xl border-4 border-slate-800 rotate-[-3deg] hover:rotate-0 transition-transform duration-500">
                 <div className="bg-white rounded-[2rem] overflow-hidden h-[500px] relative">
                   <div className="bg-slate-100 px-6 py-3 flex justify-between items-center text-xs font-medium text-slate-500">
@@ -214,13 +220,13 @@ const LandingPage = () => {
                   
                   <div className="p-4 space-y-4">
                     <div className="flex items-center gap-2 mb-6">
-                      <div className="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center text-xs font-bold">AB</div>
-                      <div className="text-sm font-semibold text-slate-900">Apex Builders</div>
+                      <div className="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center text-xs font-bold">YB</div>
+                      <div className="text-sm font-semibold text-slate-900">Your Business</div>
                     </div>
 
                     <div className="bg-gray-100 rounded-2xl rounded-tl-none p-4 max-w-[85%]">
                       <p className="text-sm text-slate-700 leading-relaxed">
-                        Hi Sarah! Thanks for choosing Apex Builders. Would you mind taking 30 seconds to share your experience?
+                        Hi Sarah! Thanks for choosing Your Business. Would you mind taking 30 seconds to share your experience?
                       </p>
                       <div className="mt-3 bg-white rounded-xl p-3 border border-gray-200 shadow-sm cursor-pointer hover:border-[#7d2ae8]/50 transition-colors">
                         <div className="flex gap-1 justify-center mb-2">
@@ -253,127 +259,50 @@ const LandingPage = () => {
         </div>
       </section>
 
-      {/* --- LOGO STRIP (Social Proof) --- */}
-      <section className="py-10 border-y border-slate-200 bg-white">
-        <div className="max-w-7xl mx-auto px-4 text-center">
-          <p className="text-sm font-semibold text-slate-400 uppercase tracking-widest mb-8">
-            Empowering Pros in Every Industry
-          </p>
-          <div className="flex flex-wrap justify-center gap-8 md:gap-16 opacity-40 grayscale hover:grayscale-0 transition-all duration-500">
-             <span className="text-xl font-bold text-slate-800">PLUMBING<span className="text-[#7d2ae8]">PRO</span></span>
-             <span className="text-xl font-bold text-slate-800">Roof<span className="text-[#7d2ae8]">Right</span></span>
-             <span className="text-xl font-bold text-slate-800">Elite<span className="text-[#7d2ae8]">HVAC</span></span>
-             <span className="text-xl font-bold text-slate-800">Green<span className="text-[#7d2ae8]">Scapes</span></span>
-             <span className="text-xl font-bold text-slate-800">Auto<span className="text-[#7d2ae8]">Fix</span></span>
-          </div>
-        </div>
-      </section>
+      {/* CHANGED (truthful marketing): removed the company-name strip; there are no customers to name yet */}
 
-      {/* --- PROBLEM / AGITATION --- */}
-      <section className="py-24 bg-slate-50">
-        <div className="max-w-3xl mx-auto px-4 text-center mb-16">
-          <h2 className="text-3xl md:text-5xl font-bold text-slate-900 mb-6">
-            The "Silent Killer" of Local Business
+      {/* --- PROBLEM --- */}
+      {/* CHANGED (truthful marketing): removed the unsourced statistic and the "buffer system" card */}
+      <section className="py-24 bg-slate-50 border-t border-slate-200" aria-labelledby="problem-heading">
+        <div className="max-w-3xl mx-auto px-4 text-center mb-12">
+          <h2 id="problem-heading" className="text-3xl md:text-5xl font-bold text-slate-900">
+            Why reviews slip through the cracks
           </h2>
-          <p className="text-lg text-slate-600">
-            You do great work. But your online presence tells a different story.
-          </p>
         </div>
 
-        <div className="max-w-6xl mx-auto px-4 grid md:grid-cols-3 gap-8">
-          <div className="bg-white p-8 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-shadow">
-            <div className="w-12 h-12 bg-red-100 rounded-xl flex items-center justify-center mb-6 text-red-600">
-              <BarChart3 size={24} />
+        <div className="max-w-6xl mx-auto px-4 grid md:grid-cols-3 gap-6">
+          {PROBLEMS.map(({ icon: Icon, title, text }) => (
+            <div key={title} className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+              <div className="w-11 h-11 bg-purple-50 rounded-lg flex items-center justify-center mb-4 text-[#7d2ae8]">
+                <Icon size={20} aria-hidden="true" />
+              </div>
+              <h3 className="text-lg font-bold text-slate-900 mb-2">{title}</h3>
+              <p className="text-slate-700">{text}</p>
             </div>
-            <h3 className="text-xl font-bold text-slate-900 mb-3">Lost Revenue</h3>
-            <p className="text-slate-600">
-              87% of customers won't consider a business with less than 4 stars. You're losing thousands to competitors with worse skills but better reviews.
-            </p>
-          </div>
-          
-          <div className="bg-white p-8 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-shadow">
-            <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center mb-6 text-orange-600">
-              <ShieldAlert size={24} />
-            </div>
-            <h3 className="text-xl font-bold text-slate-900 mb-3">Unfair One-Stars</h3>
-            <p className="text-slate-600">
-              One angry customer shouts louder than 100 happy ones. Without a buffer system, a single bad day can tank your reputation score.
-            </p>
-          </div>
-
-          <div className="bg-white p-8 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-shadow">
-            <div className="w-12 h-12 bg-slate-100 rounded-xl flex items-center justify-center mb-6 text-slate-600">
-              <Zap size={24} />
-            </div>
-            <h3 className="text-xl font-bold text-slate-900 mb-3">Manual Burnout</h3>
-            <p className="text-slate-600">
-              Chasing clients for reviews is awkward and time-consuming. You forget to ask, and they forget to post. The cycle continues.
-            </p>
-          </div>
+          ))}
         </div>
       </section>
 
-      {/* --- SOLUTION (BENTO GRID) --- */}
-      <section className="py-24 bg-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-16">
-            <h2 className="text-3xl md:text-5xl font-bold text-slate-900 mb-6">
-              Complete Domination on Autopilot
+      {/* --- WHAT IT DOES --- */}
+      {/* CHANGED (truthful marketing): each card matches a feature in the app today; plain cards per DESIGN.md */}
+      <section className="py-24 bg-white" aria-labelledby="features-heading">
+        <div className="max-w-6xl mx-auto px-4">
+          <div className="text-center max-w-3xl mx-auto mb-12">
+            <h2 id="features-heading" className="text-3xl md:text-5xl font-bold text-slate-900">
+              What Reputul does
             </h2>
-            <p className="text-lg text-slate-600">
-              Reputul isn't just a tool; it's a complete system that handles your reputation so you can focus on the work.
-            </p>
           </div>
 
-          <div className="grid md:grid-cols-4 md:grid-rows-2 gap-6 h-auto md:h-[600px]">
-            {/* Feature 1: Large Left - Using Slate-900 for contrast with purple accents */}
-            <div className="md:col-span-2 md:row-span-2 bg-slate-900 rounded-3xl p-8 text-white relative overflow-hidden group">
-              <div className="relative z-10">
-                <div className="w-12 h-12 bg-[#7d2ae8] rounded-xl flex items-center justify-center mb-6">
-                  <Smartphone size={24} />
+          <div className="grid md:grid-cols-2 gap-6">
+            {FEATURES.map(({ icon: Icon, title, text }) => (
+              <div key={title} className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                <div className="w-11 h-11 bg-purple-50 rounded-lg flex items-center justify-center mb-4 text-[#7d2ae8]">
+                  <Icon size={20} aria-hidden="true" />
                 </div>
-                <h3 className="text-2xl font-bold mb-4">Smart SMS Automation</h3>
-                <p className="text-slate-300 mb-8">
-                  Our system detects when a job is done and sends a perfectly timed, personalized request via SMS & Email. 
-                  <br/><br/>
-                  <span className="text-[#7d2ae8] font-bold">Result: 300% Higher Conversion.</span>
-                </p>
+                <h3 className="text-lg font-bold text-slate-900 mb-2">{title}</h3>
+                <p className="text-slate-700">{text}</p>
               </div>
-              <div className="absolute right-0 bottom-0 w-3/4 h-1/2 bg-slate-800 rounded-tl-3xl p-4 transition-transform group-hover:translate-y-2">
-                <div className="w-full h-4 bg-slate-700 rounded-full mb-3"></div>
-                <div className="w-2/3 h-4 bg-slate-700 rounded-full"></div>
-              </div>
-            </div>
-
-            {/* Feature 2: Top Right */}
-            <div className="md:col-span-2 bg-purple-50 rounded-3xl p-8 border border-purple-100 flex flex-col justify-center">
-              <div className="flex items-start justify-between mb-4">
-                {/* CHANGED (review gating): the old copy promised to route ratings under 4 stars away from Google, which is review gating */}
-                <h3 className="text-xl font-bold text-slate-900">Hear about problems first</h3>
-                <ShieldAlert className="text-[#7d2ae8]" />
-              </div>
-              <p className="text-slate-600 text-sm">
-                Every customer can leave a public review or message you privately. When someone has a problem, you hear about it and can make it right.
-              </p>
-            </div>
-
-            {/* Feature 3: Bottom Left */}
-            <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm hover:border-[#7d2ae8] transition-colors">
-              <TrendingUp className="text-green-500 mb-4" size={32} />
-              <h3 className="text-lg font-bold text-slate-900 mb-2">SEO Boost</h3>
-              <p className="text-slate-500 text-xs">
-                More reviews = higher Google Map rankings = more organic calls.
-              </p>
-            </div>
-
-            {/* Feature 4: Bottom Right */}
-            <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm hover:border-[#7d2ae8] transition-colors">
-              <MessageSquare className="text-blue-500 mb-4" size={32} />
-              <h3 className="text-lg font-bold text-slate-900 mb-2">Unified Inbox</h3>
-              <p className="text-slate-500 text-xs">
-                Manage Google, FB, and Yelp reviews from one single dashboard.
-              </p>
-            </div>
+            ))}
           </div>
         </div>
       </section>
@@ -384,50 +313,38 @@ const LandingPage = () => {
         
         <div className="max-w-4xl mx-auto px-4 relative z-10 text-center">
           <div className="inline-block bg-[#7d2ae8]/20 text-[#cbb0f5] font-bold px-4 py-1.5 rounded-full text-sm mb-6 border border-[#7d2ae8]/30">
-            Limited Beta Access
+            Private beta
           </div>
           
           <h2 className="text-4xl md:text-5xl font-bold mb-8">
-            Become a "Founding Member"
+            Become a founding member
           </h2>
           
           <p className="text-xl text-slate-300 mb-12 max-w-2xl mx-auto">
-            We are opening Reputul to a small group of contractors before our public launch. Help us shape the product, and we'll lock you in for life.
+            We're opening Reputul to a small group of local service businesses before our public launch. Join early and help shape it.
           </p>
 
-          <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-8 md:p-12 mb-12 text-left">
-            <div className="grid md:grid-cols-2 gap-8">
-              <div>
-                <h3 className="text-2xl font-bold mb-6 text-white">Why Join the Waitlist?</h3>
-                <ul className="space-y-4">
-                  {[
-                    "Lock in 'Grandfathered' pricing for life (50% off)",
-                    "Direct access to the founder (me) for feature requests",
-                    "White-glove onboarding (we set it up for you)",
-                    "Early access to new features before anyone else"
-                  ].map((item, i) => (
-                    <li key={i} className="flex items-start gap-3 text-slate-300">
-                      <CheckCircle className="text-[#7d2ae8] shrink-0 mt-1" size={18} />
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div className="flex flex-col justify-center items-center bg-white/5 rounded-xl p-6 border border-white/10 text-center">
-                <div className="text-sm text-slate-400 uppercase tracking-widest mb-2">Beta Spots Remaining</div>
-                <div className="text-5xl font-bold text-white mb-2">
-                  {spotsLeft}
-                </div>
-                <div className="text-xs text-[#cbb0f5]">out of {TOTAL_BETA_SPOTS} Total Slots</div>
-              </div>
-            </div>
+          {/* CHANGED (truthful marketing): removed the spots counter and "50% off for life" (billing has no such discount) */}
+          <div className="bg-slate-800 border border-slate-700 rounded-xl p-6 mb-12 text-left max-w-xl mx-auto">
+            <ul className="space-y-4">
+              {[
+                "Talk directly with the founder about what you need",
+                "Hands-on help getting set up",
+                "Early access to new features"
+              ].map((item) => (
+                <li key={item} className="flex items-start gap-3 text-slate-300">
+                  <CheckCircle className="text-[#cbb0f5] shrink-0 mt-1" size={18} aria-hidden="true" />
+                  {item}
+                </li>
+              ))}
+            </ul>
           </div>
 
           <button 
             onClick={scrollToWaitlist}
             className="text-white border-b border-[#7d2ae8] pb-0.5 hover:text-[#7d2ae8] transition-colors font-medium"
           >
-            I want to see the roadmap first &rarr;
+            Join the waitlist
           </button>
         </div>
       </section>
@@ -440,10 +357,10 @@ const LandingPage = () => {
           </div>
           
           <h2 className="text-3xl font-bold text-slate-900 mb-4">
-            Get Your Competitive Edge
+            Join the waitlist
           </h2>
           <p className="text-slate-600 mb-8">
-            Join {waitlistCount.toLocaleString()} other contractors waiting for the launch.
+            Leave your email and we'll let you know when your spot is ready.
             <br />
             <span className="text-sm text-slate-500 mt-2 block">No spam. Unsubscribe anytime.</span>
           </p>
@@ -481,9 +398,9 @@ const LandingPage = () => {
               <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4 text-green-600">
                 <CheckCircle size={24} />
               </div>
-              <h3 className="text-xl font-bold text-green-800 mb-2">You're on the list!</h3>
+              <h3 className="text-xl font-bold text-green-800 mb-2">You're on the list.</h3>
               <p className="text-green-700">
-                Keep an eye on your inbox. We'll be sending your exclusive invite code soon.
+                We'll email you when your spot is ready.
               </p>
             </div>
           )}
@@ -515,8 +432,9 @@ const LandingPage = () => {
 
           {/* Copyright & Address for Twilio */}
           <div className="text-center text-slate-400 text-xs space-y-2">
-            <p>&copy; 2026 Reputul LLC. All rights reserved.</p>
-            <p className="text-xs">123 Main St, Castle Rock, CO 80104</p>
+            <p>&copy; 2026 Reputul, LLC. All rights reserved.</p>
+            {/* CHANGED (truthful marketing): was a placeholder street address; keep it the same as OptInPolicy.jsx */}
+            <p className="text-xs">Reputul, LLC · Denver, CO</p>
           </div>
         </div>
       </footer>

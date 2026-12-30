@@ -23,7 +23,7 @@ const PrivacyPolicyPage = () => {
       <div className="bg-slate-900 text-white py-16">
         <div className="max-w-4xl mx-auto px-4 sm:px-6">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#7d2ae8]/20 text-[#cbb0f5] text-xs font-bold uppercase tracking-wider mb-6">
-            Last Updated: November 30, 2026
+            Last Updated: December 29, 2026
           </div>
           <h1 className="text-4xl md:text-5xl font-bold mb-6">Privacy Policy</h1>
           <p className="text-xl text-slate-300 max-w-2xl leading-relaxed">
@@ -100,7 +100,8 @@ const PrivacyPolicyPage = () => {
                 for advertising, share it with other customers, or post reviews.
               </li>
               <li>
-                Reputul's use of information received from Google APIs adheres to the{' '}
+                {/* CHANGED (Google verification): Google's required Limited Use wording; keep it word for word */}
+                Reputul's use and transfer of information received from Google APIs adheres to the{' '}
                 <a
                   href="https://developers.google.com/terms/api-services-user-data-policy"
                   target="_blank"
@@ -108,7 +109,7 @@ const PrivacyPolicyPage = () => {
                   className="text-[#7d2ae8] hover:underline"
                 >
                   Google API Services User Data Policy
-                </a>.
+                </a>, including the Limited Use requirements.
               </li>
             </ul>
 
@@ -155,9 +156,15 @@ const PrivacyPolicyPage = () => {
               </li>
               <li>
                 Reviews imported into Reputul are kept while your account is active so you can see your review
-                history. To delete your account and its data, email{' '}
-                <a href="mailto:support@reputul.com" className="text-[#7d2ae8] hover:underline">support@reputul.com</a>;
-                we'll delete it within 30 days.
+                history.
+              </li>
+              {/* CHANGED (account deletion): deletion is now in the app; email is the fallback */}
+              <li>
+                You can delete your account in the app: <strong>Account & Billing → Delete account</strong>. If you're
+                the only owner, this permanently deletes your organization and its data. Otherwise your account is
+                deleted and your records move to a teammate. If you can't use the app, email{' '}
+                <a href="mailto:support@reputul.com" className="text-[#7d2ae8] hover:underline">support@reputul.com</a>{' '}
+                and we'll delete it within 30 days.
               </li>
             </ul>
           </Section>
