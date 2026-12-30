@@ -9,6 +9,8 @@ import UpgradePrompt from "../plan/UpgradePrompt";
 import { getPlanLimitError, notifyPlanChanged } from "../../api/planApi";
 import { askForReview, previewAsk, askErrorMessage } from "../../api/askApi";
 import { WHEN_OPTIONS, sendAtFor, formatSendTime, localInputValue, channelWords } from "./sendTimes";
+import TextConsentFields from "../customers/TextConsentFields"; // ADDED (text consent)
+import { TEXTING_OFF } from "../customers/textConsent";
 import { browserTimeZone } from "../../utils/timeZones"; // ADDED (sms quiet hours)
 
 const METHODS = [
@@ -21,13 +23,15 @@ const FOCUS = "focus:outline-none focus-visible:ring-2 focus-visible:ring-purple
 const INPUT = `w-full min-h-[44px] px-3 rounded-lg border border-slate-300 bg-white text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent`;
 const LABEL = "block text-sm font-medium text-slate-700 mb-1";
 
-const EMPTY = { name: "", phone: "", email: "", consent: false };
+const EMPTY = { name: "", phone: "", email: "", consent: false, consentMethod: "" };
 
 const firstName = (name) => (name || "").trim().split(/\s+/)[0] || "your customer";
 
 /** The confirmation line after a send or schedule. Exported for tests. */
 export function resultSentence(result, method) {
   const who = firstName(result?.customerName);
+  // ADDED (text consent): a scheduled text we can't send goes by email; the server's note says why
+  if (result?.status === "SCHEDULED" && /go by email/.test(result.note || "")) method = "EMAIL";
   if (result?.status === "SCHEDULED") {
     return `Scheduled. ${who} gets it by ${channelWords(method)} ${formatSendTime(result.sendAt)}.`;
   }
@@ -40,7 +44,7 @@ const AskForReviewForm = ({ token, business, onDone, onSent, autoFocus = true })
   const ids = useId();
   const nameRef = useRef(null);
   const [form, setForm] = useState(EMPTY);
-  const [method, setMethod] = useState("SMS");
+  const [picked, setPicked] = useState("SMS"); // CHANGED (text consent)
   const [when, setWhen] = useState("now");
   const [customTime, setCustomTime] = useState("");
   const [preview, setPreview] = useState(null);
@@ -50,6 +54,9 @@ const AskForReviewForm = ({ token, business, onDone, onSent, autoFocus = true })
   const [planError, setPlanError] = useState(null);
   const [result, setResult] = useState(null);
 
+  // ADDED (text consent): text is offered only when this business can text. null while checking.
+  const textingOn = previewError ? false : preview ? preview.textingOn === true : null;
+  const method = textingOn ? picked : "EMAIL";
   const texting = method !== "EMAIL";
   const emailing = method !== "SMS";
   const businessName = business?.name || "your business";
@@ -63,6 +70,7 @@ const AskForReviewForm = ({ token, business, onDone, onSent, autoFocus = true })
     if (!token || !business?.id) return undefined;
     let cancelled = false;
     setPreviewError(false);
+    setPreview(null); // ADDED (text consent): don't keep another business's answer
     previewAsk(token, business.id)
       .then((data) => !cancelled && setPreview(data))
       .catch(() => !cancelled && setPreviewError(true));
@@ -87,7 +95,8 @@ const AskForReviewForm = ({ token, business, onDone, onSent, autoFocus = true })
     if (texting && form.phone.replace(/\D/g, "").length < 10) return "Enter the mobile number with area code.";
     if (emailing && !form.email.trim()) return "Add an email address to send an email.";
     if (emailing && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return "Check the email address.";
-    if (texting && !form.consent) return `Check the box to confirm ${firstName(form.name)} agreed to get a text.`;
+    // CHANGED (text consent): without the box ticked, the server texts only customers already marked as agreed
+    if (texting && form.consent && !form.consentMethod) return `Choose how ${firstName(form.name)} agreed to texts.`;
     const at = sendTime(); // CHANGED (sms quiet hours)
     if (at === undefined) return "Pick a date and time to send it.";
     if (at && at.getTime() < Date.now() + 60 * 1000) return "Pick a time in the future, or send it now.";
@@ -113,6 +122,7 @@ const AskForReviewForm = ({ token, business, onDone, onSent, autoFocus = true })
         customerEmail: emailing ? form.email.trim() : null,
         deliveryMethod: method,
         smsConsent: texting && form.consent,
+        smsConsentMethod: texting && form.consent ? form.consentMethod : null, // ADDED (text consent)
         sendAt: at ? at.toISOString() : null,
         timeZone: browserTimeZone(), // ADDED (sms quiet hours): saved on the business if it has none
       });
@@ -210,8 +220,21 @@ const AskForReviewForm = ({ token, business, onDone, onSent, autoFocus = true })
 
       <fieldset>
         <legend className={LABEL}>Send by</legend>
-        <div className="grid grid-cols-3 gap-2">
-          {METHODS.map(({ value, label, Icon }) => (
+        {/* CHANGED (text consent): Email only, with the reason, until the business can text */}
+        {textingOn === null && (
+          <div className="h-11 rounded-lg bg-slate-100 animate-pulse" role="status" aria-label="Checking how you can send" />
+        )}
+        {textingOn === false && (
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 flex items-start gap-2">
+            <Mail size={18} className="text-[#7d2ae8] shrink-0 mt-0.5" aria-hidden="true" />
+            <p className="text-sm text-slate-700">
+              <span className="font-medium text-slate-900">Email.</span>{" "}
+              {previewError ? "We couldn't check whether you can text right now, so this goes by email." : TEXTING_OFF}
+            </p>
+          </div>
+        )}
+        <div className={textingOn ? "grid grid-cols-3 gap-2" : "hidden"}>
+          {textingOn && METHODS.map(({ value, label, Icon }) => (
             <label
               key={value}
               className={`min-h-[44px] rounded-lg border flex items-center justify-center gap-2 text-sm font-medium cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-purple-500 ${
@@ -225,7 +248,7 @@ const AskForReviewForm = ({ token, business, onDone, onSent, autoFocus = true })
                 name={`${ids}-method`}
                 value={value}
                 checked={method === value}
-                onChange={() => setMethod(value)}
+                onChange={() => setPicked(value)}
                 className="sr-only"
               />
               {Icon && <Icon size={16} aria-hidden="true" />}
@@ -254,7 +277,7 @@ const AskForReviewForm = ({ token, business, onDone, onSent, autoFocus = true })
         </div>
       )}
 
-      {emailing && (
+      {emailing && textingOn !== null && (
         <div>
           <label htmlFor={`${ids}-email`} className={LABEL}>
             Email address
@@ -274,17 +297,14 @@ const AskForReviewForm = ({ token, business, onDone, onSent, autoFocus = true })
       )}
 
       {texting && (
-        <label className="flex items-start gap-3 min-h-[44px] cursor-pointer">
-          <input
-            type="checkbox"
-            checked={form.consent}
-            onChange={set("consent")}
-            className="mt-0.5 h-5 w-5 rounded border-slate-300 text-[#7d2ae8] focus:ring-purple-500"
-          />
-          <span className="text-sm text-slate-700">
-            {form.name.trim() ? firstName(form.name) : "This customer"} agreed to get a text from {businessName}.
-          </span>
-        </label>
+        // CHANGED (text consent): asks how they agreed too
+        <TextConsentFields
+          label={`${form.name.trim() ? firstName(form.name) : "This customer"} agreed to get a text from ${businessName}.`}
+          help="Leave this unticked if you've already marked them as agreed. We only text customers who agreed."
+          agreed={form.consent}
+          method={form.consentMethod}
+          onChange={({ agreed, method: how }) => setForm((prev) => ({ ...prev, consent: agreed, consentMethod: how }))}
+        />
       )}
 
       <fieldset>
@@ -358,17 +378,18 @@ const AskForReviewForm = ({ token, business, onDone, onSent, autoFocus = true })
                   made just for {form.name.trim() ? firstName(form.name) : "them"}
                 </p>
               </>
-            ) : previewError ? (
-              <p className="text-sm text-slate-500">A text from {businessName} with your review link.</p>
             ) : (
-              <div className="space-y-2" aria-hidden="true" data-testid="preview-skeleton">
-                <div className="h-3 bg-slate-200 rounded-full w-full animate-pulse" />
-                <div className="h-3 bg-slate-200 rounded-full w-2/3 animate-pulse" />
-              </div>
+              <p className="text-sm text-slate-500">A text from {businessName} with your review link.</p>
             )}
           </div>
         )}
-        {emailing && (
+        {textingOn === null && ( // CHANGED (text consent): this used to wait inside the text preview
+          <div className="space-y-2" aria-hidden="true" data-testid="preview-skeleton">
+            <div className="h-3 bg-slate-200 rounded-full w-full animate-pulse" />
+            <div className="h-3 bg-slate-200 rounded-full w-2/3 animate-pulse" />
+          </div>
+        )}
+        {emailing && textingOn !== null && (
           <p className="text-sm text-slate-700">
             {texting ? "And your" : "Your"} review request email.{" "}
             <Link to="/email-templates" className="font-bold text-[#7d2ae8] hover:text-purple-700">
@@ -395,7 +416,7 @@ const AskForReviewForm = ({ token, business, onDone, onSent, autoFocus = true })
             Cancel
           </button>
         )}
-        <button type="submit" disabled={submitting} className={`${BTN_PRIMARY} disabled:opacity-60 ${FOCUS}`}>
+        <button type="submit" disabled={submitting || textingOn === null} className={`${BTN_PRIMARY} disabled:opacity-60 ${FOCUS}`}>
           {/* CHANGED (sms quiet hours): after hours, "Send now" becomes "Schedule for 8:00 AM" */}
           {submitting
             ? when === "now" && !resumeAt ? "Sending…" : "Scheduling…"

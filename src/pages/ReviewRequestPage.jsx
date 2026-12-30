@@ -12,6 +12,8 @@ import UpgradePrompt from "../components/plan/UpgradePrompt";
 // ADDED (ask for review): one form for text, email or both, now or later; and the list of scheduled requests
 import AskForReviewModal from "../components/ask/AskForReviewModal";
 import ScheduledRequests from "../components/ask/ScheduledRequests";
+import useTextingOn from "../hooks/useTextingOn"; // ADDED (text consent)
+import { TEXTING_OFF } from "../components/customers/textConsent";
 import { BTN_PRIMARY, BTN_OUTLINE } from "../components/dashboard/DashboardSections";
 
 const ReviewRequestsPage = () => {
@@ -28,7 +30,10 @@ const ReviewRequestsPage = () => {
   const [stats, setStats] = useState({});
   const [selectedCustomers, setSelectedCustomers] = useState([]);
   const [selectedTemplate, setSelectedTemplate] = useState("");
-  const [deliveryMethod, setDeliveryMethod] = useState("EMAIL");
+  const [pickedMethod, setDeliveryMethod] = useState("EMAIL");
+  // ADDED (text consent): text only when this business can text
+  const textingOn = useTextingOn(token, selectedBusiness?.id);
+  const deliveryMethod = textingOn ? pickedMethod : "EMAIL";
   const [showSendModal, setShowSendModal] = useState(false);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -376,11 +381,15 @@ const ReviewRequestsPage = () => {
 
       const successCount = results.filter((r) => r.status === "SENT").length;
       const failCount = results.length - successCount;
+      // ADDED (text consent): some of these may have gone by email instead of text
+      const byEmail = deliveryMethod === "SMS"
+        ? results.filter((r) => r.status === "SENT" && r.deliveryMethod === "EMAIL").length
+        : 0;
 
       setSuccess(
-        `✅ ${successCount} ${deliveryMethod.toLowerCase()} review requests sent successfully! ${
-          failCount > 0 ? `(${failCount} failed)` : ""
-        }`
+        `✅ ${successCount} ${byEmail > 0 ? "" : `${deliveryMethod.toLowerCase()} `}review requests sent. ${
+          byEmail > 0 ? `${byEmail} went by email because we can't text those customers. ` : ""
+        }${failCount > 0 ? `(${failCount} failed)` : ""}`
       );
 
       // Refresh data
@@ -508,7 +517,7 @@ const ReviewRequestsPage = () => {
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Review Requests</h1>
         <p className="text-gray-600">
-          Send personalized review requests to your customers via email or SMS
+          Send personalized review requests to your customers
           for{" "}
           <span className="font-semibold text-gray-900">
             {selectedBusiness.name}
@@ -885,6 +894,7 @@ const ReviewRequestsPage = () => {
                     📧 Email (Google-compliant templates)
                   </span>
                 </label>
+                {textingOn && ( // ADDED (text consent)
                 <label className="flex items-center cursor-pointer">
                   <input
                     type="radio"
@@ -898,8 +908,10 @@ const ReviewRequestsPage = () => {
                     📱 SMS (Short feedback gate link)
                   </span>
                 </label>
+                )}
               </div>
               <p className="text-sm text-gray-600 mt-2">
+                {textingOn === false && <span className="block mb-1">{TEXTING_OFF}</span>}
                 {deliveryMethod === "EMAIL"
                   ? "📧 Emails include all review platforms and route via feedback gate"
                   : "📱 SMS sends short link to Google-compliant feedback gate"}

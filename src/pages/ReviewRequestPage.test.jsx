@@ -35,7 +35,7 @@ const renderPage = (path = "/review-requests") =>
 describe("ReviewRequestPage asking for a review", () => {
   beforeEach(() => {
     axios.get.mockResolvedValue({ data: [] });
-    axios.post.mockResolvedValue({ data: { smsText: "Hi", smsSegments: 1 } });
+    axios.post.mockResolvedValue({ data: { textingOn: true, smsText: "Hi", smsSegments: 1 } });
   });
   afterEach(() => vi.clearAllMocks());
 
@@ -43,7 +43,7 @@ describe("ReviewRequestPage asking for a review", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Ask for a review" }));
     expect(screen.getByRole("dialog", { name: "Ask for a review" })).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "Both" })).toBeInTheDocument();
+    expect(await screen.findByRole("radio", { name: "Both" })).toBeInTheDocument();
   });
 
   it("opens the Ask form straight away from the Ask tab (?ask=1), then drops the flag", async () => {
@@ -56,6 +56,24 @@ describe("ReviewRequestPage asking for a review", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Send to saved customers" }));
     expect(screen.getByRole("dialog", { name: "Ask for a review" })).toBeInTheDocument();
+  });
+
+  // ADDED (text consent)
+  it.each([[true, 2], [false, 1]])("sending to saved customers: texting on = %s shows %s ways to send", async (textingOn, count) => {
+    axios.get.mockImplementation((url) =>
+      Promise.resolve({ data: url.includes("/customers") ? [{ id: 1, name: "Mike", email: "m@example.test", phone: "3035550100" }] : [] })
+    );
+    axios.post.mockResolvedValue({ data: { textingOn, smsText: "Hi", smsSegments: 1 } });
+    renderPage();
+    await waitFor(() => expect(axios.post).toHaveBeenCalled());
+    await waitFor(() => {
+      if (!screen.queryByText("Choose Delivery Method")) {
+        fireEvent.click(screen.getByRole("button", { name: "Send to saved customers" }));
+      }
+      expect(screen.queryByText("Choose Delivery Method")).toBeInTheDocument();
+    });
+    await waitFor(() => expect(screen.getAllByRole("radio")).toHaveLength(count));
+    expect(screen.queryAllByText(/Texting isn't on for your business yet/)).toHaveLength(textingOn ? 0 : 1);
   });
 
   it("Escape closes the form", async () => {

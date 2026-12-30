@@ -5,6 +5,20 @@ import { useNavigate } from "react-router-dom";
 // ADDED (plan limits)
 import { getPlanLimitError, notifyPlanChanged } from "../api/planApi";
 import { buildUrl } from "../config/api";
+// ADDED (text consent)
+import { askErrorMessage } from "../api/askApi";
+import useTextingOn from "../hooks/useTextingOn";
+import TextConsentFields, { ConsentMethodSelect } from "../components/customers/TextConsentFields";
+import MarkAgreedModal from "../components/customers/MarkAgreedModal";
+import ImportCustomersModal from "../components/customers/ImportCustomersModal";
+import {
+  applyEdit,
+  CHOOSE_METHOD,
+  CONFIRM_AGREED,
+  consentStatus,
+  methodLabel,
+  TEXTING_OFF,
+} from "../components/customers/textConsent";
 
 // ADDED (STOP lock): the customer replied STOP, so only they can turn texts back on (the server refuses too).
 // Opt-outs that staff recorded can still be undone. No recorded method counts as a STOP.
@@ -30,7 +44,10 @@ const CustomerManagementPage = () => {
   const [selectedCustomers, setSelectedCustomers] = useState([]);
 
   // SMS delivery state
-  const [deliveryMethod, setDeliveryMethod] = useState("EMAIL");
+  const [pickedMethod, setDeliveryMethod] = useState("EMAIL");
+  // ADDED (text consent): text only when the customer's business can text
+  const textingOn = useTextingOn(token, showReviewRequestModal?.business?.id);
+  const deliveryMethod = textingOn ? pickedMethod : "EMAIL";
   const [phoneValidation, setPhoneValidation] = useState({
     valid: true,
     message: "",
@@ -38,6 +55,9 @@ const CustomerManagementPage = () => {
 
   // SMS consent state
   const [showSmsConsentModal, setShowSmsConsentModal] = useState(null);
+  const [consentMethod, setConsentMethod] = useState(""); // ADDED (text consent)
+  const [showMarkAgreed, setShowMarkAgreed] = useState(false);
+  const [showImport, setShowImport] = useState(false);
 
   const [newCustomer, setNewCustomer] = useState({
     businessId: "",
@@ -50,6 +70,7 @@ const CustomerManagementPage = () => {
     tags: [],
     notes: "",
     smsOptIn: false, // NEW: SMS consent
+    smsConsentMethod: "", // ADDED (text consent)
   });
 
   const [editCustomer, setEditCustomer] = useState({
@@ -64,6 +85,7 @@ const CustomerManagementPage = () => {
     tags: [],
     notes: "",
     smsOptIn: false, // NEW: SMS consent
+    smsConsentMethod: "", // ADDED (text consent)
   });
 
   // Fetch businesses, customers, and templates
@@ -129,11 +151,16 @@ const CustomerManagementPage = () => {
     if (
       !newCustomer.businessId ||
       !newCustomer.name ||
-      !newCustomer.email ||
+      (!newCustomer.email && !newCustomer.phone) || // CHANGED (text consent): an email or a phone is enough
       !newCustomer.serviceDate ||
       !newCustomer.serviceType
     ) {
-      alert("Please fill in all required fields");
+      alert("Please fill in all required fields, and an email or phone number");
+      return;
+    }
+    // ADDED (text consent)
+    if (newCustomer.smsOptIn && !newCustomer.smsConsentMethod) {
+      alert(CHOOSE_METHOD);
       return;
     }
 
@@ -141,6 +168,7 @@ const CustomerManagementPage = () => {
       const customerData = {
         ...newCustomer,
         businessId: parseInt(newCustomer.businessId),
+        smsConsentMethod: newCustomer.smsConsentMethod || null, // ADDED (text consent)
         tags: newCustomer.tags.length > 0 ? newCustomer.tags : ["NEW_CUSTOMER"],
       };
 
@@ -159,24 +187,30 @@ const CustomerManagementPage = () => {
         tags: [],
         notes: "",
         smsOptIn: false,
+        smsConsentMethod: "",
       });
       setShowAddCustomer(false);
       alert("Customer added successfully!");
       fetchData();
     } catch (err) {
       console.error("Error adding customer:", err);
-      alert("Failed to add customer");
+      alert(askErrorMessage(err, "Failed to add customer")); // CHANGED (text consent): say why, e.g. a STOP
     }
   }, [newCustomer, token, fetchData]);
 
   const handleUpdateCustomer = useCallback(async () => {
     if (
       !editCustomer.name ||
-      !editCustomer.email ||
+      (!editCustomer.email && !editCustomer.phone) || // CHANGED (text consent)
       !editCustomer.serviceDate ||
       !editCustomer.serviceType
     ) {
-      alert("Please fill in all required fields");
+      alert("Please fill in all required fields, and an email or phone number");
+      return;
+    }
+    // ADDED (text consent)
+    if (editCustomer.smsOptIn && !editCustomer.smsConsentMethod) {
+      alert(CHOOSE_METHOD);
       return;
     }
 
@@ -184,6 +218,7 @@ const CustomerManagementPage = () => {
       const customerData = {
         ...editCustomer,
         businessId: parseInt(editCustomer.businessId),
+        smsConsentMethod: editCustomer.smsConsentMethod || null, // ADDED (text consent)
         tags:
           editCustomer.tags.length > 0 ? editCustomer.tags : ["NEW_CUSTOMER"],
       };
@@ -199,7 +234,7 @@ const CustomerManagementPage = () => {
       fetchData();
     } catch (err) {
       console.error("Error updating customer:", err);
-      alert("Failed to update customer");
+      alert(askErrorMessage(err, "Failed to update customer")); // CHANGED (text consent)
     }
   }, [editCustomer, token, fetchData]);
 
@@ -289,7 +324,9 @@ const CustomerManagementPage = () => {
             response.data.recipient ||
             (method === "SMS" ? customer.phone : customer.email);
           alert(
-            `Review request sent successfully via ${method} to ${customer.name} (${recipient})!`
+            // CHANGED (text consent): the note says why a text went by email
+            response.data.note ||
+              `Review request sent successfully via ${method} to ${customer.name} (${recipient})!`
           );
         } else {
           alert(
@@ -346,27 +383,30 @@ const CustomerManagementPage = () => {
   const handleUpdateSmsConsent = useCallback(
     async (customer, optIn) => {
       try {
+        // CHANGED (text consent): sends how they agreed, and the address had a typo, so this never saved
         const updateData = {
           ...customer,
+          businessId: customer.business?.id ?? customer.businessId,
           smsOptIn: optIn,
-          smsOptOut: false, // Clear opt-out when opting in
+          smsConsentMethod: optIn ? consentMethod : null,
+          smsOptOut: optIn ? false : undefined, // Clear a staff opt-out when opting in
         };
 
-        await axios.put(buildUrl(`/api/v1/ scustomers/${customer.id}`), updateData, {
+        await axios.put(buildUrl(`/api/v1/customers/${customer.id}`), updateData, {
           headers: { Authorization: `Bearer ${token}` },
         });
 
         alert(
-          `SMS consent ${optIn ? "enabled" : "disabled"} for ${customer.name}`
+          optIn ? `Marked ${customer.name} as agreed to texts.` : `${customer.name} is no longer marked as agreed to texts.`
         );
         setShowSmsConsentModal(null);
         fetchData(); // Refresh customer data
       } catch (err) {
         console.error("Error updating SMS consent:", err);
-        alert("Failed to update SMS consent");
+        alert(askErrorMessage(err, "Couldn't save that. Try again."));
       }
     },
-    [token, fetchData]
+    [token, fetchData, consentMethod]
   );
 
   const handleCustomerChange = useCallback((e) => {
@@ -379,11 +419,9 @@ const CustomerManagementPage = () => {
 
   const handleEditCustomerChange = useCallback((e) => {
     const { name, value, type, checked } = e.target;
-    setEditCustomer((prev) => ({
-      ...prev,
-      [name]: type === "checkbox" ? checked : value,
-    }));
-  }, []);
+    // CHANGED (text consent): a new number or business unticks "Agreed to texts"
+    setEditCustomer((prev) => applyEdit(prev, showEditCustomer, name, type === "checkbox" ? checked : value));
+  }, [showEditCustomer]);
 
   const handleTagToggle = useCallback((tag, isEdit = false) => {
     if (isEdit) {
@@ -408,7 +446,7 @@ const CustomerManagementPage = () => {
       id: customer.id,
       businessId: customer.business.id.toString(),
       name: customer.name,
-      email: customer.email,
+      email: customer.email || "", // CHANGED (text consent): some customers have only a phone
       phone: customer.phone || "",
       serviceDate: customer.serviceDate,
       serviceType: customer.serviceType,
@@ -416,6 +454,7 @@ const CustomerManagementPage = () => {
       tags: customer.tags || [],
       notes: customer.notes || "",
       smsOptIn: customer.smsOptIn || false, // NEW: Include SMS consent
+      smsConsentMethod: customer.smsConsentMethod || "", // ADDED (text consent)
     });
     setShowEditCustomer(customer);
   };
@@ -440,33 +479,12 @@ const CustomerManagementPage = () => {
   );
 
   // NEW: Get SMS consent status for display
-  const getSmsConsentStatus = (customer) => {
-    if (!customer.phone) {
-      return {
-        status: "no-phone",
-        label: "No Phone",
-        color: "bg-gray-100 text-gray-800",
-      };
-    }
-    if (customer.smsOptOut) {
-      return {
-        status: "opted-out",
-        label: "SMS Opted Out",
-        color: "bg-red-100 text-red-800",
-      };
-    }
-    if (customer.smsOptIn) {
-      return {
-        status: "opted-in",
-        label: "SMS Enabled",
-        color: "bg-green-100 text-green-800",
-      };
-    }
-    return {
-      status: "consent-needed",
-      label: "SMS Consent Needed",
-      color: "bg-yellow-100 text-yellow-800",
-    };
+  const getSmsConsentStatus = consentStatus; // CHANGED (text consent): moved to textConsent.js, in plain words
+
+  // ADDED (text consent)
+  const openConsentModal = (customer) => {
+    setConsentMethod("");
+    setShowSmsConsentModal(customer);
   };
 
   const filteredCustomers = customers.filter((customer) => {
@@ -475,8 +493,8 @@ const CustomerManagementPage = () => {
       customer.business?.id.toString() === selectedBusiness;
     const searchMatch =
       customer.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      customer.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      customer.serviceType.toLowerCase().includes(searchTerm.toLowerCase());
+      (customer.email || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (customer.serviceType || "").toLowerCase().includes(searchTerm.toLowerCase());
     const statusMatch =
       filterStatus === "all" || customer.status === filterStatus;
 
@@ -595,9 +613,9 @@ const CustomerManagementPage = () => {
                 d="M3 8l7.89 4.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
               />
             </svg>
-            {customer.email}
+            {customer.email || "No email"}
           </div>
-          <div className="flex items-center justify-between text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <div className="flex items-center text-gray-600">
               <svg
                 className="w-4 h-4 mr-2"
@@ -615,7 +633,7 @@ const CustomerManagementPage = () => {
               {customer.phone || "No phone"}
             </div>
             <span
-              className={`px-2 py-1 text-xs font-medium rounded-full ${smsStatus.color}`}
+              className={`px-2 py-1 text-xs font-medium rounded-full whitespace-nowrap ${smsStatus.color}`}
             >
               {smsStatus.label}
             </span>
@@ -663,9 +681,10 @@ const CustomerManagementPage = () => {
           </button>
           {customer.phone && (
             <button
-              onClick={() => setShowSmsConsentModal(customer)}
+              onClick={() => openConsentModal(customer)}
               className="px-3 py-2 bg-green-100 text-green-700 rounded-lg text-sm font-medium hover:bg-green-200 transition-colors"
-              title="Manage SMS Consent"
+              title="Agreed to texts"
+              aria-label={`Agreed to texts: ${customer.name}`}
             >
               <svg
                 className="w-4 h-4"
@@ -705,17 +724,24 @@ const CustomerManagementPage = () => {
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6">
-          <div className="flex justify-between items-center">
+          <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4">
             <div>
               <h1 className="text-2xl font-bold text-gray-900">
                 Customer Management
               </h1>
               <p className="text-gray-600 mt-1">
-                Manage customers and send targeted review requests via email or
-                SMS
+                Add customers, mark who agreed to texts, and ask for reviews
               </p>
             </div>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
+              {/* ADDED (customer import) */}
+              <button
+                type="button"
+                onClick={() => setShowImport(true)}
+                className="bg-white border border-slate-200 text-slate-700 font-medium px-6 py-3 rounded-xl hover:bg-slate-50 transition-colors"
+              >
+                Import customers
+              </button>
               <button
                 onClick={() => navigate("/review-requests")}
                 className="bg-gradient-to-r from-purple-600 to-purple-700 text-white px-6 py-3 rounded-xl flex items-center space-x-2 hover:from-purple-700 hover:to-purple-800 transition-all duration-200 shadow-lg"
@@ -859,7 +885,7 @@ const CustomerManagementPage = () => {
         {/* Bulk Actions Bar */}
         {selectedCustomers.length > 0 && (
           <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center space-x-4">
                 <span className="text-blue-900 font-medium">
                   {selectedCustomers.length} customer
@@ -871,9 +897,25 @@ const CustomerManagementPage = () => {
                 >
                   Clear selection
                 </button>
+                {/* ADDED (text consent) */}
+                {selectedCustomers.length < filteredCustomers.length && (
+                  <button
+                    onClick={() => handleSelectAll(true)}
+                    className="text-blue-600 hover:text-blue-800 text-sm"
+                  >
+                    Select all {filteredCustomers.length}
+                  </button>
+                )}
               </div>
               <div className="flex items-center space-x-3">
-                
+                {/* ADDED (text consent) */}
+                <button
+                  type="button"
+                  onClick={() => setShowMarkAgreed(true)}
+                  className="bg-white border border-slate-200 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-50 transition-colors"
+                >
+                  Mark as agreed to texts
+                </button>
                 <button
                   onClick={() => {
                     const customerIds = selectedCustomers.map((c) => c.id);
@@ -964,7 +1006,7 @@ const CustomerManagementPage = () => {
               </div>
               <div>
                 <p className="text-sm font-medium text-gray-600">
-                  SMS Eligible
+                  Agreed to texts
                 </p>
                 <p className="text-2xl font-bold text-gray-900">
                   {
@@ -1054,6 +1096,28 @@ const CustomerManagementPage = () => {
         )}
       </div>
 
+      {/* ADDED (text consent) */}
+      {showMarkAgreed && (
+        <MarkAgreedModal
+          token={token}
+          customerIds={selectedCustomers.map((c) => c.id)}
+          onClose={() => {
+            setShowMarkAgreed(false);
+            clearSelection();
+          }}
+          onDone={fetchData}
+        />
+      )}
+      {showImport && (
+        <ImportCustomersModal
+          token={token}
+          businesses={businesses}
+          defaultBusinessId={selectedBusiness === "all" ? "" : selectedBusiness}
+          onClose={() => setShowImport(false)}
+          onDone={fetchData}
+        />
+      )}
+
       {/* Review Request Modal with SMS Support */}
       {showReviewRequestModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
@@ -1066,7 +1130,7 @@ const CustomerManagementPage = () => {
               <div className="bg-gray-50 p-4 rounded-lg mb-4">
                 <p className="text-sm text-gray-600">
                   <strong>Customer:</strong> {showReviewRequestModal.name} (
-                  {showReviewRequestModal.email})
+                  {showReviewRequestModal.email || "no email"})
                 </p>
                 <p className="text-sm text-gray-600">
                   <strong>Phone:</strong>{" "}
@@ -1079,7 +1143,7 @@ const CustomerManagementPage = () => {
                 {/* NEW: SMS consent status */}
                 <div className="mt-2">
                   <span className="text-sm text-gray-600">
-                    <strong>SMS Status:</strong>{" "}
+                    <strong>Texts:</strong>{" "}
                   </span>
                   <span
                     className={`px-2 py-1 text-xs font-medium rounded-full ${
@@ -1125,6 +1189,7 @@ const CustomerManagementPage = () => {
                       Email
                     </span>
                   </label>
+                  {textingOn && ( // ADDED (text consent)
                   <label className="flex items-center">
                     <input
                       type="radio"
@@ -1158,7 +1223,10 @@ const CustomerManagementPage = () => {
                       SMS
                     </span>
                   </label>
+                  )}
                 </div>
+                {/* ADDED (text consent) */}
+                {textingOn === false && <p className="mt-2 text-sm text-gray-600">{TEXTING_OFF}</p>}
 
                 {/* SMS eligibility feedback */}
                 {deliveryMethod === "SMS" && (
@@ -1258,7 +1326,7 @@ const CustomerManagementPage = () => {
                 onClick={() => handleSendReviewRequest(showReviewRequestModal)}
                 disabled={
                   sendingReview ||
-                  (deliveryMethod === "EMAIL" && !selectedTemplate) ||
+                  (deliveryMethod === "EMAIL" && (!selectedTemplate || !showReviewRequestModal.email)) ||
                   (deliveryMethod === "SMS" &&
                     (!showReviewRequestModal.phone ||
                       !phoneValidation.valid ||
@@ -1281,7 +1349,7 @@ const CustomerManagementPage = () => {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-xl max-w-md w-full p-6">
             <h3 className="text-xl font-bold text-gray-900 mb-4">
-              SMS Consent Management
+              Agreed to texts
             </h3>
 
             <div className="mb-6">
@@ -1307,35 +1375,42 @@ const CustomerManagementPage = () => {
               </div>
 
               <div className="space-y-3">
-                {!hasRepliedStop(showSmsConsentModal) && ( // CHANGED (STOP lock)
+                {/* CHANGED (text consent): marking someone asks how they agreed */}
+                {!hasRepliedStop(showSmsConsentModal) && showSmsConsentModal.smsOptIn && (
                   <p className="text-sm text-gray-700">
-                    Update SMS consent for review request notifications:
+                    How they agreed: {methodLabel(showSmsConsentModal.smsConsentMethod)}
+                    {showSmsConsentModal.smsOptInTimestamp &&
+                      `, ${new Date(showSmsConsentModal.smsOptInTimestamp).toLocaleDateString()}`}
                   </p>
                 )}
 
-                {!showSmsConsentModal.smsOptIn &&
-                  !showSmsConsentModal.smsOptOut && (
+                {!showSmsConsentModal.smsOptIn && !showSmsConsentModal.smsOptOut && (
+                  <>
+                    <p id="mark-agreed-warning" className="text-sm text-gray-700">{CONFIRM_AGREED}</p>
+                    <ConsentMethodSelect
+                      id="mark-agreed-method"
+                      value={consentMethod}
+                      onChange={setConsentMethod}
+                      describedBy="mark-agreed-warning"
+                    />
                     <button
-                      onClick={() =>
-                        handleUpdateSmsConsent(showSmsConsentModal, true)
-                      }
-                      className="w-full bg-green-600 text-white py-2 px-4 rounded-lg hover:bg-green-700 transition-colors"
+                      onClick={() => handleUpdateSmsConsent(showSmsConsentModal, true)}
+                      disabled={!consentMethod}
+                      className="w-full min-h-[44px] bg-[#7d2ae8] text-white font-bold py-2 px-4 rounded-lg hover:bg-purple-700 disabled:opacity-50 transition-colors"
                     >
-                      Enable SMS Consent
+                      Mark as agreed
                     </button>
-                  )}
+                  </>
+                )}
 
-                {showSmsConsentModal.smsOptIn &&
-                  !showSmsConsentModal.smsOptOut && (
-                    <button
-                      onClick={() =>
-                        handleUpdateSmsConsent(showSmsConsentModal, false)
-                      }
-                      className="w-full bg-red-600 text-white py-2 px-4 rounded-lg hover:bg-red-700 transition-colors"
-                    >
-                      Disable SMS Consent
-                    </button>
-                  )}
+                {showSmsConsentModal.smsOptIn && !showSmsConsentModal.smsOptOut && (
+                  <button
+                    onClick={() => handleUpdateSmsConsent(showSmsConsentModal, false)}
+                    className="w-full min-h-[44px] bg-white border border-slate-200 text-slate-700 py-2 px-4 rounded-lg hover:bg-slate-50 transition-colors"
+                  >
+                    They didn't agree
+                  </button>
+                )}
 
                 {/* ADDED (STOP lock): no button to undo a STOP */}
                 {hasRepliedStop(showSmsConsentModal) && (
@@ -1351,20 +1426,21 @@ const CustomerManagementPage = () => {
                     <p className="text-sm text-red-600 mb-2">
                       Texts were turned off for this customer. Turn them back on only if they've agreed.
                     </p>
+                    {/* CHANGED (text consent) */}
+                    <ConsentMethodSelect id="reagreed-method" value={consentMethod} onChange={setConsentMethod} />
                     <button
-                      onClick={() =>
-                        handleUpdateSmsConsent(showSmsConsentModal, true)
-                      }
-                      className="w-full bg-green-600 text-white py-2 px-4 rounded-lg hover:bg-green-700 transition-colors"
+                      onClick={() => handleUpdateSmsConsent(showSmsConsentModal, true)}
+                      disabled={!consentMethod}
+                      className="mt-3 w-full min-h-[44px] bg-[#7d2ae8] text-white font-bold py-2 px-4 rounded-lg hover:bg-purple-700 disabled:opacity-50 transition-colors"
                     >
-                      Re-enable SMS Consent
+                      Turn texts back on
                     </button>
                   </div>
                 )}
 
                 <p className="text-xs text-gray-500">
-                  SMS consent is required for SMS review requests. Customers can
-                  always opt out by replying STOP to any SMS.
+                  Customers who haven't agreed still get your review requests by
+                  email. Anyone can opt out by replying STOP to a text.
                 </p>
               </div>
             </div>
@@ -1426,14 +1502,13 @@ const CustomerManagementPage = () => {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Email *
+                    Email
                   </label>
                   <input
                     type="email"
                     name="email"
                     value={newCustomer.email}
                     onChange={handleCustomerChange}
-                    required
                     className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   />
                 </div>
@@ -1442,7 +1517,7 @@ const CustomerManagementPage = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Phone{" "}
                     <span className="text-sm text-gray-500">
-                      (for SMS reviews)
+                      (email or phone needed)
                     </span>
                   </label>
                   <input
@@ -1500,30 +1575,21 @@ const CustomerManagementPage = () => {
                   </select>
                 </div>
 
-                {/* NEW: SMS Consent Checkbox */}
+                {/* CHANGED (text consent): also asks how they agreed */}
                 <div className="col-span-2">
-                  <div className="flex items-start">
-                    <input
-                      type="checkbox"
-                      name="smsOptIn"
-                      checked={newCustomer.smsOptIn}
-                      onChange={handleCustomerChange}
-                      className="mt-1 mr-3"
-                      disabled={!newCustomer.phone}
-                    />
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700">
-                        Customer consents to receive SMS messages for review
-                        requests
-                      </label>
-                      <p className="text-xs text-gray-500 mt-1">
-                        Required for SMS delivery. Customer can opt out anytime
-                        by replying STOP to any SMS.
-                        {!newCustomer.phone &&
-                          " (Phone number required to enable)"}
-                      </p>
-                    </div>
-                  </div>
+                  <TextConsentFields
+                    agreed={newCustomer.smsOptIn && !!newCustomer.phone}
+                    method={newCustomer.smsConsentMethod}
+                    disabled={!newCustomer.phone}
+                    help={
+                      newCustomer.phone
+                        ? "Only tick this if they really agreed. Everyone else gets your review request by email."
+                        : "Add a phone number first."
+                    }
+                    onChange={({ agreed, method }) =>
+                      setNewCustomer((prev) => ({ ...prev, smsOptIn: agreed, smsConsentMethod: method }))
+                    }
+                  />
                 </div>
 
                 <div className="col-span-2">
@@ -1627,14 +1693,13 @@ const CustomerManagementPage = () => {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Email *
+                    Email
                   </label>
                   <input
                     type="email"
                     name="email"
                     value={editCustomer.email}
                     onChange={handleEditCustomerChange}
-                    required
                     className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   />
                 </div>
@@ -1643,7 +1708,7 @@ const CustomerManagementPage = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Phone{" "}
                     <span className="text-sm text-gray-500">
-                      (for SMS reviews)
+                      (email or phone needed)
                     </span>
                   </label>
                   <input
@@ -1701,34 +1766,23 @@ const CustomerManagementPage = () => {
                   </select>
                 </div>
 
-                {/* NEW: SMS Consent Checkbox for Edit */}
+                {/* CHANGED (text consent): also asks how they agreed. Off and locked after a STOP (STOP lock). */}
                 <div className="col-span-2">
-                  <div className="flex items-start">
-                    <input
-                      type="checkbox"
-                      name="smsOptIn"
-                      id="edit-sms-opt-in"
-                      // CHANGED (STOP lock): off and locked once the customer replied STOP
-                      checked={editCustomer.smsOptIn && !hasRepliedStop(showEditCustomer)}
-                      onChange={handleEditCustomerChange}
-                      className="mt-1 mr-3"
-                      disabled={!editCustomer.phone || hasRepliedStop(showEditCustomer)}
-                      aria-describedby="edit-sms-opt-in-help"
-                    />
-                    <div>
-                      <label htmlFor="edit-sms-opt-in" className="block text-sm font-medium text-gray-700">
-                        Customer consents to receive SMS messages for review
-                        requests
-                      </label>
-                      <p id="edit-sms-opt-in-help" className="text-xs text-gray-500 mt-1">
-                        {hasRepliedStop(showEditCustomer)
-                          ? "This customer replied STOP. Only they can turn texts back on, by texting START."
-                          : "Required for SMS delivery. Customer can opt out anytime by replying STOP to any SMS."}
-                        {!editCustomer.phone &&
-                          " (Phone number required to enable)"}
-                      </p>
-                    </div>
-                  </div>
+                  <TextConsentFields
+                    agreed={editCustomer.smsOptIn && !hasRepliedStop(showEditCustomer) && !!editCustomer.phone}
+                    method={editCustomer.smsConsentMethod}
+                    disabled={!editCustomer.phone || hasRepliedStop(showEditCustomer)}
+                    help={
+                      hasRepliedStop(showEditCustomer)
+                        ? "This customer replied STOP. Only they can turn texts back on, by texting START."
+                        : editCustomer.phone
+                          ? "Only tick this if they really agreed. Everyone else gets your review request by email."
+                          : "Add a phone number first."
+                    }
+                    onChange={({ agreed, method }) =>
+                      setEditCustomer((prev) => ({ ...prev, smsOptIn: agreed, smsConsentMethod: method }))
+                    }
+                  />
                 </div>
 
                 <div className="col-span-2">
@@ -1838,7 +1892,7 @@ const CustomerManagementPage = () => {
                     Email
                   </label>
                   <p className="text-lg text-gray-900">
-                    {showCustomerDetails.email}
+                    {showCustomerDetails.email || "Not provided"}
                   </p>
                 </div>
                 <div>
@@ -1874,7 +1928,7 @@ const CustomerManagementPage = () => {
               {/* NEW: SMS Consent Status in Details */}
               <div>
                 <label className="text-sm font-medium text-gray-600">
-                  SMS Consent Status
+                  Agreed to texts
                 </label>
                 <div className="mt-1">
                   <span
@@ -1884,6 +1938,12 @@ const CustomerManagementPage = () => {
                   >
                     {getSmsConsentStatus(showCustomerDetails).label}
                   </span>
+                  {/* ADDED (text consent) */}
+                  {showCustomerDetails.smsOptIn && showCustomerDetails.smsConsentMethod && (
+                    <p className="mt-2 text-sm text-gray-700">
+                      How they agreed: {methodLabel(showCustomerDetails.smsConsentMethod)}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -1950,11 +2010,11 @@ const CustomerManagementPage = () => {
                   <button
                     onClick={() => {
                       setShowCustomerDetails(null);
-                      setShowSmsConsentModal(showCustomerDetails);
+                      openConsentModal(showCustomerDetails);
                     }}
                     className="px-4 py-3 bg-purple-600 text-white rounded-lg font-semibold hover:bg-purple-700 transition-colors"
                   >
-                    SMS
+                    Agreed to texts
                   </button>
                 )}
                 <button

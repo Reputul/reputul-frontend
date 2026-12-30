@@ -65,6 +65,8 @@ const API_CONFIG = {
       BY_BUSINESS: (businessId) => `/api/v1/customers/business/${businessId}`,
       FEEDBACK_INFO: (id) => `/api/v1/customers/${id}/feedback-info`,
       STATS: "/api/v1/customers/stats",
+      SMS_CONSENTS: "/api/v1/customers/sms-consents", // ADDED (text consent)
+      IMPORTS: "/api/v1/customers/imports", // ADDED (customer import)
       TEST: "/api/v1/customers/test",
     },
     CONTACTS: {
