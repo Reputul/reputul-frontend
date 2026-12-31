@@ -83,7 +83,27 @@ describe("SmsSignupPage", () => {
     await fill("12345");
     await userEvent.click(button());
     expect(screen.getByRole("alert")).toHaveTextContent("Enter a 10-digit US phone number.");
+    expect(screen.getByLabelText("Mobile number")).toHaveFocus();
+    expect(screen.getByLabelText("Mobile number")).toBeInvalid();
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("checks the email before sending", async () => {
+    fetch.mockResolvedValue(answer(200, DUCK));
+    open("/sms-signup/2");
+    await fill();
+    await userEvent.type(screen.getByLabelText("Email (optional)"), "sam@");
+    await userEvent.click(button());
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter a valid email, or leave it blank.");
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("never shows an internal error code", async () => {
+    fetch.mockResolvedValueOnce(answer(200, DUCK)).mockResolvedValueOnce(answer(500, { error: "INTERNAL_ERROR" }));
+    open("/sms-signup/2");
+    await fill();
+    await userEvent.click(button());
+    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't sign you up. Please try again.");
   });
 
   it("shows the server's reason and keeps the form", async () => {

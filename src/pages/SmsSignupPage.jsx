@@ -34,7 +34,7 @@ const SmsSignupPage = () => {
   const [state, setState] = useState(businessId ? "loading" : "missing"); // loading | ready | missing | failed | sent
   const [form, setForm] = useState({ name: "", phone: "", email: "", agreedToTerms: false, agreedToSms: false });
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setErrorState] = useState({ field: null, text: "" }); // field: the input it's about, if any
   const [reply, setReply] = useState("");
   const sentHeading = useRef(null);
 
@@ -62,6 +62,13 @@ const SmsSignupPage = () => {
     if (state === "sent") sentHeading.current?.focus();
   }, [state]);
 
+  const setError = (text, field = null) => {
+    setErrorState({ field, text });
+    if (field) document.getElementById(field)?.focus();
+  };
+  const errorFor = (field) =>
+    error.field === field ? { "aria-invalid": true, "aria-describedby": "signup-error" } : {};
+
   const change = ({ target: { name, value, type, checked } }) =>
     setForm((prev) => ({ ...prev, [name]: type === "checkbox" ? checked : value }));
 
@@ -69,8 +76,11 @@ const SmsSignupPage = () => {
     e.preventDefault();
     if (!business || sending) return;
     const phone = usNumber(form.phone);
-    if (!form.name.trim()) return setError("Enter your name.");
-    if (!phone) return setError("Enter a 10-digit US phone number.");
+    if (!form.name.trim()) return setError("Enter your name.", "name");
+    if (!phone) return setError("Enter a 10-digit US phone number.", "phone");
+    if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      return setError("Enter a valid email, or leave it blank.", "email");
+    }
     if (!form.agreedToSms || !form.agreedToTerms) return setError("Check both boxes to sign up.");
 
     setSending(true);
@@ -93,7 +103,9 @@ const SmsSignupPage = () => {
         setReply(data.message || "Check your phone, and reply YES to confirm.");
         setState("sent");
       } else {
-        setError(data.error || "We couldn't sign you up. Please try again.");
+        // An all-caps code (e.g. INTERNAL_ERROR) isn't meant for people
+        const reason = /^[A-Z0-9_]+$/.test(data.error || "") ? null : data.error;
+        setError(reason || "We couldn't sign you up. Please try again.");
       }
     } catch {
       setError("We couldn't reach the server. Check your connection and try again.");
@@ -139,7 +151,7 @@ const SmsSignupPage = () => {
           </h1>
           <p className="text-slate-700">{reply}</p>
           <p className="text-slate-700 mt-4">
-            {business.name} won't text you until you reply YES.
+            If you're new, {business.name} won't send anything else until you reply YES.
             {business.phone ? ` Questions? Call them at ${business.phone}.` : ""}
           </p>
         </div>
@@ -158,15 +170,15 @@ const SmsSignupPage = () => {
         <form onSubmit={submit} noValidate className="space-y-5">
           <div>
             <label htmlFor="name" className="block text-sm font-medium text-slate-900 mb-1">Your name</label>
-            <input id="name" name="name" type="text" autoComplete="name" required value={form.name} onChange={change} className={INPUT} />
+            <input id="name" name="name" type="text" autoComplete="name" required value={form.name} onChange={change} className={INPUT} {...errorFor("name")} />
           </div>
           <div>
             <label htmlFor="phone" className="block text-sm font-medium text-slate-900 mb-1">Mobile number</label>
-            <input id="phone" name="phone" type="tel" autoComplete="tel" required value={form.phone} onChange={change} className={INPUT} />
+            <input id="phone" name="phone" type="tel" autoComplete="tel" required value={form.phone} onChange={change} className={INPUT} {...errorFor("phone")} />
           </div>
           <div>
             <label htmlFor="email" className="block text-sm font-medium text-slate-900 mb-1">Email (optional)</label>
-            <input id="email" name="email" type="email" autoComplete="email" value={form.email} onChange={change} className={INPUT} />
+            <input id="email" name="email" type="email" autoComplete="email" value={form.email} onChange={change} className={INPUT} {...errorFor("email")} />
           </div>
 
           <div className="flex items-start gap-3">
@@ -186,7 +198,7 @@ const SmsSignupPage = () => {
             </label>
           </div>
 
-          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+          {error.text && <p id="signup-error" role="alert" className="text-sm text-red-700">{error.text}</p>}
 
           <button type="submit" disabled={sending || !form.agreedToSms || !form.agreedToTerms} className={BUTTON}>
             {sending ? "Signing up…" : "Sign up for texts"}

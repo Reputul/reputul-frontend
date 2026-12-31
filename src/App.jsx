@@ -145,6 +145,7 @@ function AppContent() {
     "/settings/integrations",
     "/connect/google", // ADDED (Google listing choice)
     "/admin", // ADDED (texting setup)
+    "/sms-signup", // ADDED (texting policy): a business's customers open it
     // ADDED (customer pages): pages a business's customers open from a review request
     // shouldn't show Reputul's own marketing menu (it also called the waitlist API on every visit)
     "/feedback-gate",
@@ -222,6 +223,7 @@ function AppContent() {
           {/* ADDED (email unsubscribe): the link in every customer email, plus the old id/?org= links */}
           <Route path="/unsubscribe" element={<UnsubscribePage />} />
           <Route path="/unsubscribe/:token" element={<UnsubscribePage />} />
+          {/* CHANGED (texting policy): the page about Reputul's own texting number is gone; there isn't one */}
           <Route path="/opt-in-policy" element={<OptInPolicy />} />
 
           {/* Error routes */}
