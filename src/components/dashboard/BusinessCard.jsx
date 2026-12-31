@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import WilsonRating from "../WilsonRating";
 import CircularProgress from "./CircularProgress";
 import ReviewForm from "./ReviewForm";
+import LogoImage from "../common/LogoImage"; // ADDED (logo storage)
 
 const BusinessCard = React.memo(
   ({
@@ -35,15 +36,12 @@ const BusinessCard = React.memo(
         <div className="relative p-4 sm:p-6">
           <div className="flex flex-col sm:flex-row justify-between items-start mb-4 gap-4">
             <div className="flex-1 flex flex-col sm:flex-row items-start gap-3 sm:gap-4 w-full min-w-0">
-              {business.logoUrl && (
-                <div className="flex-shrink-0">
-                  <img
-                    src={business.logoUrl}
-                    alt={`${business.name} logo`}
-                    className="w-16 h-16 object-contain rounded-lg border border-gray-200 bg-white p-2"
-                  />
-                </div>
-              )}
+              {/* CHANGED (logo storage): a logo that can't be loaded is left out, like having none */}
+              <LogoImage
+                src={business.logoUrl}
+                alt={`${business.name} logo`}
+                className="flex-shrink-0 w-16 h-16 object-contain rounded-lg border border-gray-200 bg-white p-2"
+              />
               <div className="flex-1 min-w-0 w-full">
                 <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-2">
                   <h3 className="text-lg sm:text-xl font-bold text-gray-900 group-hover:text-primary-600 transition-colors break-words">

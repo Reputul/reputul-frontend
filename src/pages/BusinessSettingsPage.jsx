@@ -5,6 +5,8 @@ import { useBusiness } from '../context/BusinessContext'; // ADDED
 import axios from 'axios';
 import { toast } from 'sonner';
 import { buildUrl } from '../config/api';
+import LogoImage from "../components/common/LogoImage"; // ADDED (logo storage)
+import { LOGO_ACCEPT, logoFileProblem } from "../utils/logoFile";
 import { US_TIME_ZONES } from "../utils/timeZones"; // ADDED (sms quiet hours)
 
 const BusinessSettingsPage = () => {
@@ -12,6 +14,7 @@ const BusinessSettingsPage = () => {
   const { selectedBusiness, refreshBusinesses } = useBusiness(); // ADDED - Use context
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [missingLogo, setMissingLogo] = useState(null); // ADDED (logo storage): the address that didn't load
 
   const [formData, setFormData] = useState({
     name: '',
@@ -80,15 +83,11 @@ const BusinessSettingsPage = () => {
     const file = e.target.files[0];
     if (!file) return;
 
-    // Validate file type
-    if (!file.type.startsWith('image/')) {
-      toast.error('Please upload an image file');
-      return;
-    }
-
-    // Validate file size (max 5MB)
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('Image must be less than 5MB');
+    // CHANGED (logo storage): PNG and JPG only
+    const problem = logoFileProblem(file);
+    e.target.value = ""; // so the same file can be picked again
+    if (problem) {
+      toast.error(problem);
       return;
     }
 
@@ -113,7 +112,7 @@ const BusinessSettingsPage = () => {
       refreshBusinesses(); // Changed from fetchBusiness() to refreshBusinesses()
     } catch (error) {
       console.error('Error uploading logo:', error);
-      toast.error('Failed to upload logo');
+      toast.error(error.response?.data?.error || 'Failed to upload logo'); // CHANGED: say why
     } finally {
       setUploadingLogo(false);
     }
@@ -138,7 +137,7 @@ const BusinessSettingsPage = () => {
       refreshBusinesses();
     } catch (error) {
       console.error('Error removing logo:', error);
-      toast.error('Failed to remove logo');
+      toast.error(error.response?.data?.error || 'Failed to remove logo');
     }
   };
 
@@ -174,15 +173,22 @@ const BusinessSettingsPage = () => {
               <div className="flex-shrink-0">
                 {selectedBusiness?.logoUrl ? (
                   <div className="relative group">
-                    <img
+                    <LogoImage
                       src={selectedBusiness.logoUrl}
                       alt="Business logo"
+                      onMissing={setMissingLogo}
+                      fallback={
+                        <div className="w-32 h-32 bg-gray-100 rounded-lg border-2 border-dashed border-gray-300 flex items-center justify-center text-sm text-gray-600">
+                          No picture
+                        </div>
+                      }
                       className="w-32 h-32 object-contain rounded-lg border-2 border-gray-200"
                     />
                     <button
                       onClick={handleRemoveLogo}
-                      className="absolute top-2 right-2 p-1.5 bg-red-500 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="absolute top-2 right-2 p-1.5 bg-red-500 text-white rounded-full opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
                       title="Remove logo"
+                      aria-label="Remove logo"
                     >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -204,7 +210,7 @@ const BusinessSettingsPage = () => {
                   <span className="sr-only">Choose logo</span>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept={LOGO_ACCEPT}
                     onChange={handleLogoUpload}
                     disabled={uploadingLogo}
                     className="hidden"
@@ -236,10 +242,16 @@ const BusinessSettingsPage = () => {
                   Recommended: Square image, at least 200x200px
                 </p>
                 <p className="text-xs text-gray-500 mt-1">
-                  Accepted formats: JPG, PNG, SVG • Max size: 5MB
+                  Accepted formats: PNG, JPG • Max size: 5MB
                 </p>
                 
-                {selectedBusiness?.logoUrl && (
+                {/* ADDED (logo storage) */}
+                {selectedBusiness?.logoUrl && missingLogo === selectedBusiness.logoUrl && (
+                  <p role="status" className="text-sm text-red-700 mt-2">
+                    We can't find your logo. Please upload it again.
+                  </p>
+                )}
+                {selectedBusiness?.logoUrl && missingLogo !== selectedBusiness.logoUrl && (
                   <p className="text-xs text-green-600 mt-2 flex items-center gap-1">
                     <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
                       <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />

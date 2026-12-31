@@ -3,6 +3,8 @@ import axios from 'axios';
 import { useAuth } from '../../context/AuthContext';
 import { toast } from 'sonner';
 import { buildUrl } from '../../config/api';
+import LogoImage from '../common/LogoImage'; // ADDED (logo storage)
+import { LOGO_ACCEPT, logoFileProblem } from '../../utils/logoFile';
 
 const BusinessLogoUpload = ({ business, onLogoUpdated }) => {
   const { token } = useAuth();
@@ -14,16 +16,11 @@ const BusinessLogoUpload = ({ business, onLogoUpdated }) => {
     const file = event.target.files[0];
     if (!file) return;
 
-    // Validate file type
-    const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/svg+xml', 'image/webp'];
-    if (!validTypes.includes(file.type)) {
-      toast.error('Please select a valid image file (JPG, PNG, SVG, or WebP)');
-      return;
-    }
-
-    // Validate file size (5MB)
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('File size must be less than 5MB');
+    // CHANGED (logo storage): PNG and JPG only
+    const problem = logoFileProblem(file);
+    event.target.value = ""; // so the same file can be picked again
+    if (problem) {
+      toast.error(problem);
       return;
     }
 
@@ -95,7 +92,7 @@ const BusinessLogoUpload = ({ business, onLogoUpdated }) => {
       }
     } catch (error) {
       console.error('Error deleting logo:', error);
-      toast.error('Failed to delete logo');
+      toast.error(error.response?.data?.error || 'Failed to delete logo');
     }
   };
 
@@ -111,9 +108,10 @@ const BusinessLogoUpload = ({ business, onLogoUpdated }) => {
         {preview ? (
           <div className="flex flex-col items-center">
             <div className="bg-white p-4 rounded-lg shadow-sm mb-3">
-              <img
+              <LogoImage
                 src={preview}
                 alt="Logo preview"
+                fallback={<p className="text-sm text-gray-600">We can't find your logo. Please upload it again.</p>}
                 className="max-h-20 max-w-full object-contain"
               />
             </div>
@@ -146,7 +144,7 @@ const BusinessLogoUpload = ({ business, onLogoUpdated }) => {
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/jpeg,image/jpg,image/png,image/svg+xml,image/webp"
+          accept={LOGO_ACCEPT}
           onChange={handleFileSelect}
           className="hidden"
         />
@@ -174,7 +172,7 @@ const BusinessLogoUpload = ({ business, onLogoUpdated }) => {
       <div className="mt-4 bg-blue-50 border border-blue-200 rounded-lg p-3">
         <p className="text-xs text-blue-800 font-medium mb-1">Logo Guidelines:</p>
         <ul className="text-xs text-blue-700 space-y-0.5">
-          <li>• JPG, PNG, SVG, or WebP format</li>
+          <li>• PNG or JPG format</li>
           <li>• Maximum 5MB file size</li>
           <li>• Recommended: 200x50px or similar</li>
         </ul>
