@@ -83,7 +83,7 @@ describe("page title and description", () => {
 
 describe("legal pages", () => {
   // ADDED (one header): the shared Navbar is the only header here too
-  it.each([["Privacy Policy", PrivacyPolicyPage], ["Terms of Service", TermsOfServicePage]])(
+  it.each([["Privacy Policy", PrivacyPolicyPage], ["Terms of Service", TermsOfServicePage], ["Communication policy", OptInPolicy]])(
     "%s doesn't add a second header", (title, Page) => {
       render(<MemoryRouter><Page /></MemoryRouter>);
       expect(screen.getByRole("heading", { level: 1, name: title })).toBeInTheDocument();
@@ -111,10 +111,30 @@ describe("PrivacyPolicyPage", () => {
   });
 });
 
-describe("OptInPolicy", () => {
-  it("shows the real address", () => {
-    const text = textOf(OptInPolicy);
-    expect(text).toContain("Address: Denver, CO");
-    expect(text).not.toMatch(/castle rock/i);
+// CHANGED (texting policy)
+describe("texting wording", () => {
+  it.each([["policy", OptInPolicy], ["Terms", TermsOfServicePage]])("%s says who texts and how to stop", (_, Page) => {
+    const text = textOf(Page);
+    [
+      "Reputul doesn't text people itself. Businesses that use Reputul text their own customers, from their own number, and only after the customer agrees.",
+      "review requests and follow-ups", "essage frequency varies", "essage and data rates may apply",
+      "isn't a condition of any purchase", "aren't shared with third parties for marketing", "December 31, 2026",
+    ].forEach((s) => expect(text).toContain(s));
+    expect(text).toMatch(/reply STOP to opt out or HELP for help/i);
+    expect(text).not.toMatch(/JOIN|toll-free|business partners|appointment|TCPA|GDPR|CTIA|CAN-SPAM|per week|Program|2025|castle rock/);
+  });
+
+  it("the Terms make the business responsible for consent", () => {
+    expect(textOf(TermsOfServicePage)).toContain("You are responsible for getting each customer's consent before you text them.");
+  });
+
+  it("the policy shows the real address and links to pages that exist", () => {
+    expect(textOf(OptInPolicy)).toContain("Reputul, LLC · Denver, CO");
+    screen.getAllByRole("link", { name: "Privacy Policy" }).forEach((a) => expect(a).toHaveAttribute("href", "/privacy"));
+    expect(screen.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/terms");
+  });
+
+  it("the Twilio proof page is gone", () => {
+    expect(readFileSync("src/App.jsx", "utf8")).not.toMatch(/twilio-?proof/i);
   });
 });

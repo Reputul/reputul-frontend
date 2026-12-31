@@ -43,7 +43,6 @@ import PricingPage from "./pages/PricingPage";
 import AccountBillingPage from "./pages/AccountBillingPage";
 import CheckoutPages from "./pages/CheckoutPages";
 import SmsSignupPage from "./pages/SmsSignupPage";
-import TwilioProofPage from "./pages/TwilioProofPage";
 import GoogleListingPage from "./pages/GoogleListingPage"; // ADDED (Google listing choice)
 import OAuthCallbackPage from "./pages/OAuthCallbackPage";
 import WidgetsPage from "./pages/WidgetsPage";
@@ -146,6 +145,7 @@ function AppContent() {
     "/settings/integrations",
     "/connect/google", // ADDED (Google listing choice)
     "/admin", // ADDED (texting setup)
+    "/sms-signup", // ADDED (texting policy): a business's customers open it
     // ADDED (customer pages): pages a business's customers open from a review request
     // shouldn't show Reputul's own marketing menu (it also called the waitlist API on every visit)
     "/feedback-gate",
@@ -198,7 +198,6 @@ function AppContent() {
           <Route path="/business/:id" element={<BusinessPublicPage />} />
           <Route path="/sms-signup" element={<SmsSignupPage />} />
           <Route path="/sms-signup/:businessId" element={<SmsSignupPage />} />
-          <Route path="/twilio-proof" element={<TwilioProofPage />} />
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/checkout/success" element={<CheckoutPages.Success />} />
           <Route path="/checkout/error" element={<CheckoutPages.Error />} />
@@ -224,6 +223,7 @@ function AppContent() {
           {/* ADDED (email unsubscribe): the link in every customer email, plus the old id/?org= links */}
           <Route path="/unsubscribe" element={<UnsubscribePage />} />
           <Route path="/unsubscribe/:token" element={<UnsubscribePage />} />
+          {/* CHANGED (texting policy): the page about Reputul's own texting number is gone; there isn't one */}
           <Route path="/opt-in-policy" element={<OptInPolicy />} />
 
           {/* Error routes */}

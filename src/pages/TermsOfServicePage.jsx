@@ -10,7 +10,7 @@ const TermsOfServicePage = () => {
       <div className="bg-slate-900 text-white py-16">
         <div className="max-w-4xl mx-auto px-4 sm:px-6">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#7d2ae8]/20 text-[#cbb0f5] text-xs font-bold uppercase tracking-wider mb-6">
-            Effective Date: January 13, 2026
+            Last updated: December 31, 2026
           </div>
           <h1 className="text-4xl md:text-5xl font-bold mb-6">Terms of Service</h1>
           <p className="text-xl text-slate-300 max-w-2xl leading-relaxed">
@@ -40,31 +40,32 @@ const TermsOfServicePage = () => {
             </ul>
           </Section>
 
-          {/* CRITICAL SMS SECTION FOR CARRIERS */}
-          <Section icon={<Smartphone className="text-blue-500" />} title="3. SMS/MMS Mobile Messaging Program Terms">
+          {/* CHANGED (texting policy): Reputul has no texting program of its own. Keep this the same as OptInPolicy.jsx */}
+          <Section icon={<Smartphone className="text-blue-500" />} title="3. Text Messages">
             <p>
-              Reputul offers a mobile messaging program (the "Program"), which you agree to use and participate in subject to these Mobile Messaging Terms and Conditions.
+              Reputul doesn't text people itself. Businesses that use Reputul text their own customers, from their own
+              number, and only after the customer agrees.
             </p>
-            
-            <div className="mt-6 space-y-4">
-              <div className="bg-slate-50 p-4 rounded-lg">
-                <h4 className="font-bold text-slate-900 mb-2">3.1. User Opt In</h4>
-                <p>The Program allows Users to receive SMS/MMS mobile messages by affirmatively opting into the Program, such as through online or application-based enrollment forms. Regardless of the opt-in method you utilized to join the Program, you agree that this Agreement applies to your participation in the Program.</p>
+
+            <div className="space-y-6 mt-6">
+              <div>
+                <h4 className="font-bold text-slate-900 mb-2">3.1. If you get texts from a business</h4>
+                <ul className="list-disc pl-5 space-y-2 text-slate-600">
+                  <li>Messages are review requests and follow-ups from that business.</li>
+                  <li>Message frequency varies. Message and data rates may apply.</li>
+                  <li>Reply <strong>STOP</strong> to opt out or <strong>HELP</strong> for help.</li>
+                  <li>Agreeing isn't a condition of any purchase.</li>
+                  <li>Mobile numbers and consent aren't shared with third parties for marketing.</li>
+                </ul>
               </div>
 
-              <div className="bg-slate-50 p-4 rounded-lg">
-                <h4 className="font-bold text-slate-900 mb-2">3.2. Cost and Frequency</h4>
-                <p>Message and data rates may apply. The Program involves recurring mobile messages, and additional mobile messages may be sent periodically based on your interaction with Reputul.</p>
-              </div>
-
-              <div className="bg-slate-50 p-4 rounded-lg">
-                <h4 className="font-bold text-slate-900 mb-2">3.3. User Opt Out</h4>
-                <p>If you do not wish to continue participating in the Program or no longer agree to this Agreement, you agree to reply <strong>STOP, END, CANCEL, UNSUBSCRIBE, or QUIT</strong> to any mobile message from Us in order to opt out of the Program. You understand and agree that the foregoing options are the only reasonable methods of opting out.</p>
-              </div>
-
-               <div className="bg-slate-50 p-4 rounded-lg">
-                <h4 className="font-bold text-slate-900 mb-2">3.4. Support</h4>
-                <p>For support regarding the Program, text "HELP" to the number you received messages from or email us at support@reputul.com.</p>
+              <div>
+                <h4 className="font-bold text-slate-900 mb-2">3.2. If you're a business that sends texts with Reputul</h4>
+                <p>
+                  You are responsible for getting each customer's consent before you text them. Only mark a customer as
+                  agreeing to texts if they really did. A customer who replies STOP can't be texted again unless they
+                  text START.
+                </p>
               </div>
             </div>
           </Section>

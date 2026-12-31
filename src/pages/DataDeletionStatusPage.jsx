@@ -190,8 +190,9 @@ const DataDeletionStatusPage = () => {
             Questions about your data deletion?
           </p>
           <div className="flex gap-4 justify-center">
+            {/* CHANGED (texting policy): /privacy-policy doesn't exist */}
             <a
-              href="https://reputul.com/privacy-policy"
+              href="https://reputul.com/privacy"
               className="text-sm text-blue-600 hover:text-blue-700 font-medium"
             >
               Privacy Policy
