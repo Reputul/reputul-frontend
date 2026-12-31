@@ -1,5 +1,5 @@
 // frontend/src/pages/ContactsPage.jsx
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import { contactsApi, handleApiError, downloadCsvFile } from '../api/Contacts';
 import { buildUrl } from '../config/api';
@@ -39,6 +39,13 @@ const ContactsPage = () => {
   const [selectedContacts, setSelectedContacts] = useState(new Set());
   const [bulkDialog, setBulkDialog] = useState(null); // ADDED (contact bulk actions): 'tag', 'delete' or null
   const [exporting, setExporting] = useState(false);
+  const messageRef = useRef(null);
+  const focusMessage = useRef(false);
+  useEffect(() => {
+    if (!focusMessage.current || !messageRef.current) return;
+    focusMessage.current = false;
+    messageRef.current.focus();
+  }, [success, error]);
   
   // Form state
   const [formData, setFormData] = useState({
@@ -163,15 +170,13 @@ const ContactsPage = () => {
   };
   
   // Handle select all
+  // CHANGED (contact bulk actions): only this page's contacts, so ticks made on other pages stay
+  const allOnPageSelected = contacts.length > 0 && contacts.every(c => selectedContacts.has(c.id));
   const handleSelectAll = (isSelected) => {
-    if (isSelected) {
-      const allIds = new Set(contacts.map(c => c.id));
-      setSelectedContacts(allIds);
-      setShowBulkActions(true);
-    } else {
-      setSelectedContacts(new Set());
-      setShowBulkActions(false);
-    }
+    const newSelected = new Set(selectedContacts);
+    contacts.forEach(c => (isSelected ? newSelected.add(c.id) : newSelected.delete(c.id)));
+    setSelectedContacts(newSelected);
+    setShowBulkActions(newSelected.size > 0);
   };
   
   // CHANGED (contact bulk actions): these called functions and addresses that didn't exist
@@ -185,17 +190,22 @@ const ContactsPage = () => {
     setBulkDialog(name);
   };
 
-  const handleTagged = (count, tag) => {
+  // The buttons are gone after a tag or delete, so the message takes the keyboard focus
+  const showBulkResult = (count, message) => {
     setBulkDialog(null);
     clearSelection();
-    setSuccess(`Tag "${tag}" added to ${countContacts(count)}.`);
+    focusMessage.current = true;
+    if (count > 0) setSuccess(message);
+    else setError('Those contacts no longer exist.');
+  };
+
+  const handleTagged = (count, tag) => {
+    showBulkResult(count, `Tag "${tag}" added to ${countContacts(count)}.`);
     loadContacts();
   };
 
   const handleBulkDeleted = (count) => {
-    setBulkDialog(null);
-    clearSelection();
-    setSuccess(`${countContacts(count)} deleted.`);
+    showBulkResult(count, `${countContacts(count)} deleted.`);
     // The last page may be gone now, so start again from the first
     if (currentPage > 0) setCurrentPage(0);
     else loadContacts();
@@ -303,6 +313,7 @@ const ContactsPage = () => {
     try {
       await contactsApi.deleteContact(contact.id);
       setSuccess('Contact deleted successfully!');
+      handleSelectContact(contact.id, false); // ADDED (contact bulk actions): it can't stay ticked
       setShowDetailsModal(false);
       loadContacts();
       loadContactStats();
@@ -643,13 +654,14 @@ const ContactsPage = () => {
 
         {/* Success/Error Messages */}
         {(success || error) && (
-          <div className={`mb-6 p-4 rounded-xl ${success ? 'bg-green-50 border border-green-200' : 'bg-red-50 border border-red-200'}`}>
+          <div ref={messageRef} tabIndex={-1} role={success ? 'status' : 'alert'} className={`mb-6 p-4 rounded-xl ${success ? 'bg-green-50 border border-green-200' : 'bg-red-50 border border-red-200'}`}>
             <div className="flex justify-between items-center">
               <p className={`${success ? 'text-green-800' : 'text-red-800'}`}>
                 {success || error}
               </p>
               <button
                 onClick={closeMessage}
+                aria-label="Close message"
                 className={`${success ? 'text-green-600 hover:text-green-800' : 'text-red-600 hover:text-red-800'}`}
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -805,7 +817,7 @@ const ContactsPage = () => {
                             <input
                               type="checkbox"
                               aria-label="Select all contacts on this page"
-                              checked={selectedContacts.size === contacts.length && contacts.length > 0}
+                              checked={allOnPageSelected}
                               onChange={(e) => handleSelectAll(e.target.checked)}
                               className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
                             />

@@ -16,6 +16,7 @@ vi.mock("../api/Contacts", async (original) => ({
   downloadCsvFile: vi.fn(),
   contactsApi: {
     getContacts: vi.fn(), getContactStats: vi.fn(), bulkAddTag: vi.fn(), bulkDelete: vi.fn(), bulkExport: vi.fn(),
+    deleteContact: vi.fn(),
   },
 }));
 
@@ -112,5 +113,55 @@ describe("ContactsPage: ticked contacts", () => {
     expect(await screen.findByText("Those contacts no longer exist. Reload the page.")).toBeInTheDocument();
     expect(screen.queryByText("Selected contacts exported.")).not.toBeInTheDocument();
     expect(downloadCsvFile).toHaveBeenCalledTimes(1);
+  });
+
+  it("can't be closed while the delete is running, so it never looks cancelled", async () => {
+    let finish;
+    contactsApi.bulkDelete.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    await show();
+    tick("Ana");
+    click("Delete Selected");
+    click("Delete 1 contact");
+    fireEvent.keyDown(document, { key: "Escape" });
+    click("Close");
+    expect(screen.getByRole("button", { name: "Deleting…" })).toBeDisabled();
+    finish({ data: { count: 1 } });
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("1 contact deleted."));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveFocus();
+    expect(contactsApi.bulkDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it("says so when the contacts were already gone", async () => {
+    contactsApi.bulkDelete.mockResolvedValue({ data: { count: 0 } });
+    await show();
+    tick("Ana");
+    click("Delete Selected");
+    click("Delete 1 contact");
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Those contacts no longer exist."));
+  });
+
+  it("select all covers this page only and keeps ticks from other pages", async () => {
+    await show(2);
+    tick("Ana");
+    fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]);
+    await screen.findByRole("checkbox", { name: "Select Cy" });
+    const all = () => screen.getByRole("checkbox", { name: "Select all contacts on this page" });
+    expect(all()).not.toBeChecked();
+    fireEvent.click(all());
+    expect(all()).toBeChecked();
+    expect(screen.getByText("2 contacts selected")).toBeInTheDocument();
+    fireEvent.click(all());
+    expect(screen.getByText("1 contact selected")).toBeInTheDocument();
+  });
+
+  it("unticks a contact deleted from its own row", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    contactsApi.deleteContact.mockResolvedValue({});
+    await show();
+    tick("Ana");
+    tick("Bo");
+    fireEvent.click(within(screen.getByRole("checkbox", { name: "Select Ana" }).closest("tr")).getByTitle(/delete/i));
+    expect(await screen.findByText("1 contact selected")).toBeInTheDocument();
   });
 });

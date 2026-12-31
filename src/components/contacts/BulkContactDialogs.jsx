@@ -8,6 +8,9 @@ import { contactsApi, handleApiError } from "../../api/Contacts";
 
 export const countContacts = (n) => `${n} contact${n === 1 ? "" : "s"}`;
 
+// While a request runs, Escape, the X and a click outside do nothing: closing would look like cancelling
+const stayOpen = () => {};
+
 const BTN_DELETE =
   "inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-red-600 text-white text-sm font-semibold hover:bg-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-red-500 disabled:opacity-60";
 
@@ -60,7 +63,7 @@ export const AddTagDialog = ({ ids, onClose, onDone }) => {
     else setError("Enter a tag.");
   };
   return (
-    <Dialog title={`Add a tag to ${countContacts(ids.length)}`} onClose={onClose}>
+    <Dialog title={`Add a tag to ${countContacts(ids.length)}`} onClose={busy ? stayOpen : onClose}>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <div>
           <label htmlFor={id} className="block text-sm font-medium text-slate-700 mb-1">
@@ -93,7 +96,7 @@ export const AddTagDialog = ({ ids, onClose, onDone }) => {
 export const DeleteContactsDialog = ({ ids, offPage, onClose, onDone }) => {
   const { busy, error, run } = useRequest(() => contactsApi.bulkDelete(ids), onDone);
   return (
-    <Dialog title={`Delete ${countContacts(ids.length)}?`} onClose={onClose}>
+    <Dialog title={`Delete ${countContacts(ids.length)}?`} onClose={busy ? stayOpen : onClose}>
       <div className="space-y-4">
         <p className="text-sm text-slate-700">This can't be undone.</p>
         {offPage > 0 && (
