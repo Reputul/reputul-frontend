@@ -1,8 +1,8 @@
-// ADDED (owner alerts): "Notifications" card on Profile. Email / text / phone alerts for new reviews,
+// ADDED (owner alerts): "Notifications" card on Profile. Email / phone alerts for new reviews,
 // the daily digest of good reviews, and turning on phone alerts for this device. Styled per DESIGN.md.
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import { Bell, Mail, MessageSquare, Smartphone, CalendarDays } from 'lucide-react';
+import { Bell, Mail, Smartphone, CalendarDays } from 'lucide-react';
 import { buildUrl, API_ENDPOINTS } from '../../config/api';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -28,12 +28,7 @@ const TOGGLES = [
     label: 'Phone alerts',
     help: 'A notice on the phones and computers you turn on below.',
   },
-  {
-    key: 'smsAlerts',
-    icon: MessageSquare,
-    label: 'Text me right away',
-    help: 'Sent to the phone number on your profile. Message and data rates may apply. Reply STOP to end.',
-  },
+  // CHANGED (sms numbers): no text alerts. Reputul has no texting number of its own.
   {
     key: 'dailyDigest',
     icon: CalendarDays,
@@ -110,7 +105,7 @@ const NotificationSettings = () => {
         buildUrl(API_ENDPOINTS.NOTIFICATIONS.PREFERENCES),
         {
           emailAlerts: next.emailAlerts,
-          smsAlerts: next.smsAlerts,
+          smsAlerts: false, // the backend still expects it
           pushAlerts: next.pushAlerts,
           dailyDigest: next.dailyDigest,
         },
@@ -204,8 +199,6 @@ const NotificationSettings = () => {
         <>
           <ul className="divide-y divide-[#E2E8F0] border-y border-[#E2E8F0]">
             {TOGGLES.map(({ key, icon: Icon, label, help }) => {
-              const smsBlocked = key === 'smsAlerts' && !prefs.smsPhoneOnFile;
-              const description = smsBlocked ? 'Add a mobile number to your profile to turn this on.' : help;
               return (
                 <li key={key} className="flex items-center gap-4 py-4">
                   <Icon aria-hidden="true" size={20} strokeWidth={1.75} className="text-[#64748B] shrink-0" />
@@ -214,13 +207,13 @@ const NotificationSettings = () => {
                       {label}
                     </p>
                     <p id={`notif-${key}-help`} className="text-sm text-[#475569]">
-                      {description}
+                      {help}
                     </p>
                   </div>
                   <Toggle
                     id={`notif-${key}`}
                     checked={!!prefs[key]}
-                    disabled={saving !== '' || (smsBlocked && !prefs[key])}
+                    disabled={saving !== ''}
                     onChange={(v) => save(key, v)}
                     labelledBy={`notif-${key}-label`}
                     describedBy={`notif-${key}-help`}

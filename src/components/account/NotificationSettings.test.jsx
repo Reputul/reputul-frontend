@@ -47,24 +47,24 @@ describe("NotificationSettings", () => {
     expect(screen.getByTestId("notification-settings-loading")).toBeInTheDocument();
     const email = await screen.findByRole("switch", { name: /email me right away/i });
     expect(email).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByRole("switch", { name: /text me right away/i })).toHaveAttribute("aria-checked", "false");
+    expect(screen.queryByRole("switch", { name: /text me/i })).not.toBeInTheDocument();
     expect(screen.getByRole("switch", { name: /daily summary/i })).toHaveAttribute("aria-checked", "true");
   });
 
   it("saves a change and shows Saved", async () => {
     axios.get.mockResolvedValue({ data: prefs() });
-    axios.put.mockResolvedValue({ data: prefs({ smsAlerts: true }) });
+    axios.put.mockResolvedValue({ data: prefs({ dailyDigest: false }) });
     render(<NotificationSettings />);
 
-    fireEvent.click(await screen.findByRole("switch", { name: /text me right away/i }));
+    fireEvent.click(await screen.findByRole("switch", { name: /daily summary/i }));
 
     await waitFor(() => expect(screen.getByText("Saved.")).toBeInTheDocument());
     expect(axios.put).toHaveBeenCalledWith(
       expect.stringContaining("/api/v1/users/me/notification-preferences"),
-      { emailAlerts: true, smsAlerts: true, pushAlerts: true, dailyDigest: true },
+      { emailAlerts: true, smsAlerts: false, pushAlerts: true, dailyDigest: false },
       expect.anything()
     );
-    expect(screen.getByRole("switch", { name: /text me right away/i })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("switch", { name: /daily summary/i })).toHaveAttribute("aria-checked", "false");
   });
 
   it("puts the switch back and shows the server's message when saving fails", async () => {
@@ -76,15 +76,6 @@ describe("NotificationSettings", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Something broke on our end.");
     expect(screen.getByRole("switch", { name: /email me right away/i })).toHaveAttribute("aria-checked", "true");
-  });
-
-  it("can't turn on texts without a phone number", async () => {
-    axios.get.mockResolvedValue({ data: prefs({ smsPhoneOnFile: false }) });
-    render(<NotificationSettings />);
-
-    const sms = await screen.findByRole("switch", { name: /text me right away/i });
-    expect(sms).toBeDisabled();
-    expect(screen.getByText(/add a mobile number to your profile/i)).toBeInTheDocument();
   });
 
   it("shows a retry when settings can't load", async () => {
