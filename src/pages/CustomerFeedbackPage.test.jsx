@@ -17,8 +17,8 @@ test("an old link explains itself, asks the server for nothing and has no form",
     </MemoryRouter>
   );
 
-  expect(screen.getByRole("heading", { level: 1, name: "This link has expired" })).toBeInTheDocument();
-  expect(screen.getByText(/contact them directly/)).toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 1, name: "This link no longer works" })).toBeInTheDocument();
+  expect(screen.getByText(/contact the business directly/)).toBeInTheDocument();
   expect(container).not.toHaveTextContent("42");
   expect(container.querySelector("form, input, textarea")).toBeNull();
   expect(axios.get).not.toHaveBeenCalled();
