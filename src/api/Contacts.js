@@ -86,6 +86,12 @@ export const contactsApi = {
     });
   },
 
+  // ADDED (contact bulk actions): the ticked contacts. The first two answer { count }: how many really changed.
+  bulkAddTag: (ids, tag) => api.post(buildUrl('/api/v1/contacts/bulk/tags'), { ids, tag }),
+  bulkDelete: (ids) => api.post(buildUrl('/api/v1/contacts/bulk/delete'), { ids }),
+  // Not a blob, so an error's message can be read. The page turns the text into a file.
+  bulkExport: (ids) => api.post(buildUrl('/api/v1/contacts/bulk/export'), { ids }),
+
   // Get contact statistics
   getContactStats: () => {
     return api.get(buildUrl('/api/v1/contacts/stats'));
@@ -170,6 +176,10 @@ const parseCSVLine = (line) => {
 export const handleApiError = (error) => {
   if (error.response?.data?.error) {
     return error.response.data.error;
+  }
+  // ADDED (contact bulk actions): where the server's problem+json errors carry the message
+  if (error.response?.data?.detail) {
+    return error.response.data.detail;
   }
   if (error.response?.status === 401) {
     return 'Authentication required. Please log in.';
