@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNavigate, Link } from 'react-router-dom';
 import ImportModal from '../components/contacts/ImportModal';
 import { ContactDetailsModal, ContactFormModal } from '../components/contacts/ContactModals';
+import { AddTagDialog, DeleteContactsDialog, countContacts } from '../components/contacts/BulkContactDialogs'; // ADDED (contact bulk actions)
 
 const ContactsPage = () => {
   const { token } = useAuth();
@@ -36,6 +37,8 @@ const ContactsPage = () => {
   const [showBulkActions, setShowBulkActions] = useState(false);
   const [selectedContact, setSelectedContact] = useState(null);
   const [selectedContacts, setSelectedContacts] = useState(new Set());
+  const [bulkDialog, setBulkDialog] = useState(null); // ADDED (contact bulk actions): 'tag', 'delete' or null
+  const [exporting, setExporting] = useState(false);
   
   // Form state
   const [formData, setFormData] = useState({
@@ -171,41 +174,46 @@ const ContactsPage = () => {
     }
   };
   
-  // Handle bulk actions
-  const handleBulkAction = async (action) => {
-    const ids = Array.from(selectedContacts);
-    
+  // CHANGED (contact bulk actions): these called functions and addresses that didn't exist
+  const clearSelection = () => {
+    setSelectedContacts(new Set());
+    setShowBulkActions(false);
+  };
+
+  const openBulkDialog = (name) => {
+    closeMessage();
+    setBulkDialog(name);
+  };
+
+  const handleTagged = (count, tag) => {
+    setBulkDialog(null);
+    clearSelection();
+    setSuccess(`Tag "${tag}" added to ${countContacts(count)}.`);
+    loadContacts();
+  };
+
+  const handleBulkDeleted = (count) => {
+    setBulkDialog(null);
+    clearSelection();
+    setSuccess(`${countContacts(count)} deleted.`);
+    // The last page may be gone now, so start again from the first
+    if (currentPage > 0) setCurrentPage(0);
+    else loadContacts();
+    loadContactStats();
+  };
+
+  const handleBulkExport = async () => {
+    closeMessage();
+    setExporting(true);
     try {
-      switch (action) {
-        case 'delete':
-          if (window.confirm(`Are you sure you want to delete ${ids.length} contacts?`)) {
-            await contactsApi.bulkDelete(ids);
-            setSuccess(`${ids.length} contacts deleted successfully!`);
-            setSelectedContacts(new Set());
-            setShowBulkActions(false);
-            loadContacts();
-          }
-          break;
-        case 'export':
-          const response = await contactsApi.exportContacts({ ids });
-          downloadCsvFile(response.data, `selected_contacts_${new Date().toISOString().split('T')[0]}.csv`);
-          setSuccess(`${ids.length} contacts exported successfully!`);
-          break;
-        case 'tag':
-          const tag = prompt('Enter tag to add:');
-          if (tag && tag.trim()) {
-            await contactsApi.bulkUpdate(ids, { addTags: [tag.trim().toLowerCase()] });
-            setSuccess(`Tag "${tag}" added to ${ids.length} contacts!`);
-            setSelectedContacts(new Set());
-            setShowBulkActions(false);
-            loadContacts();
-          }
-          break;
-        default:
-          break;
-      }
+      const { data } = await contactsApi.bulkExport(Array.from(selectedContacts));
+      downloadCsvFile(new Blob([data], { type: 'text/csv;charset=utf-8' }),
+        `selected_contacts_${new Date().toISOString().split('T')[0]}.csv`);
+      setSuccess('Selected contacts exported.');
     } catch (err) {
       setError(handleApiError(err));
+    } finally {
+      setExporting(false);
     }
   };
   
@@ -655,34 +663,32 @@ const ContactsPage = () => {
         {/* Bulk Actions Bar */}
         {showBulkActions && (
           <div className="bg-primary-50 border border-primary-200 rounded-xl p-4 mb-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-sm font-medium text-primary-700">
-                {selectedContacts.size} contacts selected
+                {countContacts(selectedContacts.size)} selected
               </span>
-              <div className="flex space-x-2">
+              <div className="flex flex-wrap gap-2">
                 <button 
-                  onClick={() => handleBulkAction('tag')} 
+                  onClick={() => openBulkDialog('tag')} 
                   className="bg-primary-500 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary-600 transition-colors"
                 >
                   Add Tag
                 </button>
                 <button 
-                  onClick={() => handleBulkAction('export')} 
+                  onClick={handleBulkExport}
+                  disabled={exporting}
                   className="bg-green-500 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-600 transition-colors"
                 >
-                  Export Selected
+                  {exporting ? 'Exporting…' : 'Export Selected'}
                 </button>
                 <button 
-                  onClick={() => handleBulkAction('delete')} 
+                  onClick={() => openBulkDialog('delete')} 
                   className="bg-red-500 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-600 transition-colors"
                 >
                   Delete Selected
                 </button>
                 <button 
-                  onClick={() => {
-                    setSelectedContacts(new Set());
-                    setShowBulkActions(false);
-                  }} 
+                  onClick={clearSelection}
                   className="text-gray-600 hover:text-gray-800 px-4 py-2 text-sm font-medium"
                 >
                   Cancel
@@ -690,6 +696,18 @@ const ContactsPage = () => {
               </div>
             </div>
           </div>
+        )}
+
+        {bulkDialog === 'tag' && (
+          <AddTagDialog ids={Array.from(selectedContacts)} onClose={() => setBulkDialog(null)} onDone={handleTagged} />
+        )}
+        {bulkDialog === 'delete' && (
+          <DeleteContactsDialog
+            ids={Array.from(selectedContacts)}
+            offPage={Array.from(selectedContacts).filter((id) => !contacts.some((c) => c.id === id)).length}
+            onClose={() => setBulkDialog(null)}
+            onDone={handleBulkDeleted}
+          />
         )}
 
         {/* Search and Filters */}
@@ -786,6 +804,7 @@ const ContactsPage = () => {
                           <th className="px-4 py-4 text-left">
                             <input
                               type="checkbox"
+                              aria-label="Select all contacts on this page"
                               checked={selectedContacts.size === contacts.length && contacts.length > 0}
                               onChange={(e) => handleSelectAll(e.target.checked)}
                               className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
@@ -806,6 +825,7 @@ const ContactsPage = () => {
                             <td className="px-4 py-4">
                               <input
                                 type="checkbox"
+                                aria-label={`Select ${contact.name}`}
                                 checked={selectedContacts.has(contact.id)}
                                 onChange={(e) => handleSelectContact(contact.id, e.target.checked)}
                                 className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
