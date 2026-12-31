@@ -1,6 +1,40 @@
 // src/components/contacts/ImportModal.jsx
 import React, { useState, useRef } from 'react';
-import { contactsApi, handleApiError, parseCSVPreview } from '../../api/Contacts';
+import { contactsApi, handleApiError } from '../../api/Contacts';
+
+// ADDED (contact fixes): which column to suggest for each field, best match first. Whole words only, so "Mailing Address"
+// isn't an email and "Customer ID" isn't a name. Consent comes before email, or the app's own "email_consent" would be
+// read as the address.
+const GUESSES = [
+  ['smsConsent', [/^(sms|text)s? (consent|opt in)$/]],
+  ['emailConsent', [/^e ?mail (consent|opt in)$/]],
+  ['email', [/^(e ?mail|mail)( address)?$/, /\be ?mail( address)?$/]],
+  ['phone', [/^(phone|mobile|cell|telephone|tel)( (phone|number|no))*$/, /\b(phone|mobile|cell|telephone)( number)?$/]],
+  ['lastJobDate', [/\b(job|service)\b.*\bdate$/, /^date( of)? (last )?(job|service)$/, /^last (job|service)$/, /^date$/]],
+  ['tags', [/^(tags?|labels?|category|categories|groups?)$/]],
+  ['name', [/^((full|customer|client|contact) )?name$/, /^(customer|client|contact)$/, /^first ?name$/, /\bfirst name$/]],
+  ['lastName', [/\blast ?name$/, /^surname$/]],
+];
+
+const words = (header) => header.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+export const guessMapping = (headers) => {
+  const mapping = {};
+  GUESSES.forEach(([field, patterns]) => {
+    for (const pattern of patterns) {
+      const index = headers.findIndex((header, i) => !mapping[i] && pattern.test(words(header)));
+      if (index >= 0) {
+        mapping[index] = field;
+        return;
+      }
+    }
+  });
+  // A last name only goes with a first name, not with a full one
+  const nameColumn = Object.keys(mapping).find((i) => mapping[i] === 'name');
+  const lastColumn = Object.keys(mapping).find((i) => mapping[i] === 'lastName');
+  if (lastColumn && !(nameColumn && /first/.test(words(headers[nameColumn])))) delete mapping[lastColumn];
+  return mapping;
+};
 
 const ImportModal = ({ isOpen, onClose, onSuccess }) => {
   const [step, setStep] = useState(1); // 1: Upload, 2: Preview, 3: Processing
@@ -8,11 +42,8 @@ const ImportModal = ({ isOpen, onClose, onSuccess }) => {
   const [preview, setPreview] = useState({ headers: [], rows: [] });
   const [prepareResponse, setPrepareResponse] = useState(null);
   const [mapping, setMapping] = useState({});
-  const [options, setOptions] = useState({
-    skipDuplicates: true,
-    updateExisting: false,
-    skipEmptyRows: true
-  });
+  // CHANGED (contact fixes): the server's two choices. The three checkboxes here were never understood by it.
+  const [mode, setMode] = useState('skip-duplicates');
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState('');
   const fileInputRef = useRef(null);
@@ -20,6 +51,7 @@ const ImportModal = ({ isOpen, onClose, onSuccess }) => {
   // Available field mappings - matches backend expectations
   const availableFields = [
     { key: 'name', label: 'Name', required: true },
+    { key: 'lastName', label: 'Last name (joined to Name)', required: false },
     { key: 'email', label: 'Email', required: false },
     { key: 'phone', label: 'Phone', required: false },
     { key: 'lastJobDate', label: 'Last Job Date', required: false },
@@ -51,48 +83,16 @@ const ImportModal = ({ isOpen, onClose, onSuccess }) => {
       const response = await contactsApi.prepareCsvImport(selectedFile);
       setPrepareResponse(response.data);
 
-      // Step 2: Also parse locally for immediate preview
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const csvText = e.target.result;
-          const previewData = parseCSVPreview(csvText, 5);
-          setPreview(previewData);
-          
-          // Auto-map common field names using backend headers if available
-          const headersToMap = response.data.headers || previewData.headers;
-          const autoMapping = {};
-          
-          headersToMap.forEach((header, index) => {
-            const lowerHeader = header.toLowerCase().trim();
-            
-            if (lowerHeader.includes('name') || lowerHeader === 'customer') {
-              autoMapping[index] = 'name';
-            } else if (lowerHeader.includes('email') || lowerHeader.includes('mail')) {
-              autoMapping[index] = 'email';
-            } else if (lowerHeader.includes('phone') || lowerHeader.includes('tel') || lowerHeader.includes('mobile')) {
-              autoMapping[index] = 'phone';
-            } else if (lowerHeader.includes('date') || lowerHeader.includes('last') || lowerHeader.includes('job')) {
-              autoMapping[index] = 'lastJobDate';
-            } else if (lowerHeader.includes('tag') || lowerHeader.includes('category')) {
-              autoMapping[index] = 'tags';
-            } else if (lowerHeader.includes('sms')) {
-              autoMapping[index] = 'smsConsent';
-            } else if (lowerHeader.includes('email') && lowerHeader.includes('consent')) {
-              autoMapping[index] = 'emailConsent';
-            }
-          });
-          
-          setMapping(autoMapping);
-          setStep(2);
-          setProcessing(false);
-        } catch (err) {
-          setError('Error reading CSV file. Please check the format.');
-          setProcessing(false);
-        }
-      };
-      
-      reader.readAsText(selectedFile);
+      // CHANGED (contact fixes): previews what the server read. Reading the file again here only understood commas, so
+      // files split by semicolons or tabs showed as one column.
+      const headers = response.data.detectedHeaders || [];
+      setPreview({
+        headers,
+        rows: (response.data.sampleRows || []).slice(0, 5).map(row => headers.map(header => row[header] || '')),
+      });
+      setMapping(guessMapping(headers));
+      setStep(2);
+      setProcessing(false);
 
     } catch (err) {
       setError(handleApiError(err));
@@ -120,39 +120,29 @@ const ImportModal = ({ isOpen, onClose, onSuccess }) => {
     setMapping(newMapping);
   };
 
-  const validateMapping = () => {
-    const mappedFields = Object.values(mapping);
-    const requiredFields = availableFields.filter(f => f.required).map(f => f.key);
-    
-    for (const required of requiredFields) {
-      if (!mappedFields.includes(required)) {
-        setError(`Required field "${required}" must be mapped`);
-        return false;
-      }
-    }
-    
-    setError('');
-    return true;
-  };
+  // CHANGED (contact fixes): only checks. It also cleared the error message on every redraw, so a failed import looked
+  // like nothing had happened.
+  const missingField = availableFields.find(f => f.required && !Object.values(mapping).includes(f.key));
 
   const handleImport = async () => {
-    if (!validateMapping() || !prepareResponse) return;
+    if (missingField || !prepareResponse) return;
     
     setProcessing(true);
     setError('');
     setStep(3);
     
     try {
-      // Step 2: Commit the import using backend's commit endpoint
-      const commitRequest = {
-        importId: prepareResponse.importId,
-        mapping: mapping,
-        options: options
-      };
+      // CHANGED (contact fixes): the names the server expects, with each field pointing to its column's header
+      const headers = prepareResponse.detectedHeaders || preview.headers;
+      const columnMap = {};
+      Object.entries(mapping).forEach(([index, field]) => {
+        columnMap[field] = headers[index];
+      });
       
-      const response = await contactsApi.commitCsvImport(commitRequest);
+      const response = await contactsApi.commitCsvImport({ uploadId: prepareResponse.uploadId, columnMap, mode });
       
       onSuccess(response.data);
+      resetModal(); // ready for another file
     } catch (err) {
       setError(handleApiError(err));
       setStep(2); // Go back to preview
@@ -167,6 +157,7 @@ const ImportModal = ({ isOpen, onClose, onSuccess }) => {
     setPreview({ headers: [], rows: [] });
     setPrepareResponse(null);
     setMapping({});
+    setMode('skip-duplicates');
     setError('');
     setProcessing(false);
     if (fileInputRef.current) {
@@ -227,7 +218,7 @@ const ImportModal = ({ isOpen, onClose, onSuccess }) => {
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-6">
           {error && (
-            <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
+            <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
               <div className="flex">
                 <svg className="w-5 h-5 text-red-400 mt-0.5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.464 0L4.35 16.5c-.77.833.192 2.5 1.732 2.5z" />
@@ -259,6 +250,7 @@ const ImportModal = ({ isOpen, onClose, onSuccess }) => {
                     <input
                       ref={fileInputRef}
                       type="file"
+                      aria-label="CSV file"
                       accept=".csv"
                       onChange={handleFileSelect}
                       className="hidden"
@@ -299,9 +291,13 @@ const ImportModal = ({ isOpen, onClose, onSuccess }) => {
                 <div className="bg-blue-50 rounded-lg p-4 mb-6">
                   <h5 className="font-semibold text-blue-900 mb-2">Import Summary</h5>
                   <p className="text-blue-800">
-                    Found {prepareResponse.totalRows} total rows with {prepareResponse.headers?.length || preview.headers.length} columns
+                    Found {prepareResponse.totalRows} total rows with {prepareResponse.detectedHeaders?.length || preview.headers.length} columns
                   </p>
                 </div>
+              )}
+              
+              {missingField && (
+                <p role="alert" className="text-sm text-gray-900 mb-4">Choose which column holds the {missingField.label.toLowerCase()}.</p>
               )}
               
               <div className="space-y-4 mb-6">
@@ -315,6 +311,7 @@ const ImportModal = ({ isOpen, onClose, onSuccess }) => {
                     </div>
                     <div className="flex-1">
                       <select
+                        aria-label={`Field for ${header}`}
                         value={mapping[index] || ''}
                         onChange={(e) => handleMappingChange(index, e.target.value)}
                         className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
@@ -332,38 +329,32 @@ const ImportModal = ({ isOpen, onClose, onSuccess }) => {
               </div>
 
               {/* Import Options */}
-              <div className="bg-gray-50 rounded-lg p-6 mb-6">
-                <h5 className="font-semibold text-gray-900 mb-4">Import Options</h5>
-                <div className="space-y-3">
-                  <label className="flex items-center">
-                    <input
-                      type="checkbox"
-                      checked={options.skipDuplicates}
-                      onChange={(e) => setOptions({...options, skipDuplicates: e.target.checked})}
-                      className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                    />
-                    <span className="ml-3 text-sm text-gray-700">Skip duplicate contacts (based on email/phone)</span>
-                  </label>
-                  <label className="flex items-center">
-                    <input
-                      type="checkbox"
-                      checked={options.updateExisting}
-                      onChange={(e) => setOptions({...options, updateExisting: e.target.checked})}
-                      className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                    />
-                    <span className="ml-3 text-sm text-gray-700">Update existing contacts with new information</span>
-                  </label>
-                  <label className="flex items-center">
-                    <input
-                      type="checkbox"
-                      checked={options.skipEmptyRows}
-                      onChange={(e) => setOptions({...options, skipEmptyRows: e.target.checked})}
-                      className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                    />
-                    <span className="ml-3 text-sm text-gray-700">Skip rows with empty required fields</span>
-                  </label>
+              <fieldset className="bg-gray-50 rounded-lg p-6 mb-6">
+                <legend className="font-semibold text-gray-900 float-left w-full mb-4">
+                  If a contact in the file is already in Reputul
+                </legend>
+                <div className="space-y-3 clear-both">
+                  {[
+                    ['skip-duplicates', 'Skip it and keep the contact as it is'],
+                    ['upsert', 'Update the contact with the details in the file'],
+                  ].map(([value, label]) => (
+                    <label key={value} className="flex items-center">
+                      <input
+                        type="radio"
+                        name="import-mode"
+                        value={value}
+                        checked={mode === value}
+                        onChange={() => setMode(value)}
+                        className="border-gray-300 text-primary-600 focus:ring-primary-500"
+                      />
+                      <span className="ml-3 text-sm text-gray-700">{label}</span>
+                    </label>
+                  ))}
                 </div>
-              </div>
+                <p className="mt-3 text-sm text-gray-600">
+                  Contacts match by email, by phone, or by name and job date. Rows without a name can't be added.
+                </p>
+              </fieldset>
 
               {/* Preview Table */}
               <div className="bg-gray-50 rounded-lg p-4">
@@ -443,7 +434,7 @@ const ImportModal = ({ isOpen, onClose, onSuccess }) => {
                 </button>
                 <button
                   onClick={handleImport}
-                  disabled={!validateMapping() || processing}
+                  disabled={Boolean(missingField) || processing}
                   className="px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >
                   Import Contacts

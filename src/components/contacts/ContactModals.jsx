@@ -177,6 +177,7 @@ export const ContactFormModal = ({
   formData, 
   onFormChange, 
   availableTags,
+  error,
   isEditing = false 
 }) => {
   const [customTag, setCustomTag] = useState('');
@@ -213,21 +214,10 @@ export const ContactFormModal = ({
     });
   };
 
+  // CHANGED (contact fixes): saves the button that was clicked. "No" did nothing until "Yes" had been clicked, and a
+  // second click on "Yes" turned it into a no.
   const handleConsentChange = (consentType, value) => {
-    // Three-state logic: null -> true -> false -> null
-    let newValue = null;
-    if (value) {
-      newValue = formData[consentType] === true ? false : true;
-    }
-    
-    onFormChange({
-      target: {
-        name: consentType,
-        type: 'checkbox',
-        checked: newValue === true,
-        value: newValue
-      }
-    });
+    onFormChange({ target: { name: consentType, type: 'custom', value } });
   };
 
   return (
@@ -250,6 +240,10 @@ export const ContactFormModal = ({
 
         {/* Content */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto">
+            {/* ADDED (contact fixes): the page's own message is hidden behind this dialog */}
+            {error && (
+              <p role="alert" className="mx-6 mt-6 bg-red-50 border border-red-200 rounded-lg p-4 text-red-800">{error}</p>
+            )}
           <div className="p-6 space-y-6">
             {/* Basic Information */}
             <div>
@@ -392,10 +386,11 @@ export const ContactFormModal = ({
                 <div className="p-4 border border-gray-200 rounded-lg">
                   <div className="flex items-center justify-between mb-2">
                     <label className="font-medium text-gray-900">SMS consent (not used for sending)</label>
-                    <div className="flex space-x-2">
+                    <div role="group" aria-label="SMS consent" className="flex space-x-2">
                       <button
                         type="button"
                         onClick={() => handleConsentChange('smsConsent', true)}
+                        aria-pressed={formData.smsConsent === true}
                         className={`px-3 py-1 text-sm rounded ${
                           formData.smsConsent === true
                             ? 'bg-green-600 text-white'
@@ -407,6 +402,7 @@ export const ContactFormModal = ({
                       <button
                         type="button"
                         onClick={() => handleConsentChange('smsConsent', false)}
+                        aria-pressed={formData.smsConsent === false}
                         className={`px-3 py-1 text-sm rounded ${
                           formData.smsConsent === false
                             ? 'bg-red-600 text-white'
@@ -420,6 +416,7 @@ export const ContactFormModal = ({
                         onClick={() => onFormChange({
                           target: { name: 'smsConsent', type: 'custom', value: null }
                         })}
+                        aria-pressed={formData.smsConsent === null}
                         className={`px-3 py-1 text-sm rounded ${
                           formData.smsConsent === null
                             ? 'bg-gray-600 text-white'
@@ -438,10 +435,11 @@ export const ContactFormModal = ({
                 <div className="p-4 border border-gray-200 rounded-lg">
                   <div className="flex items-center justify-between mb-2">
                     <label className="font-medium text-gray-900">Email Marketing</label>
-                    <div className="flex space-x-2">
+                    <div role="group" aria-label="Email marketing" className="flex space-x-2">
                       <button
                         type="button"
                         onClick={() => handleConsentChange('emailConsent', true)}
+                        aria-pressed={formData.emailConsent === true}
                         className={`px-3 py-1 text-sm rounded ${
                           formData.emailConsent === true
                             ? 'bg-green-600 text-white'
@@ -453,6 +451,7 @@ export const ContactFormModal = ({
                       <button
                         type="button"
                         onClick={() => handleConsentChange('emailConsent', false)}
+                        aria-pressed={formData.emailConsent === false}
                         className={`px-3 py-1 text-sm rounded ${
                           formData.emailConsent === false
                             ? 'bg-red-600 text-white'
@@ -466,6 +465,7 @@ export const ContactFormModal = ({
                         onClick={() => onFormChange({
                           target: { name: 'emailConsent', type: 'custom', value: null }
                         })}
+                        aria-pressed={formData.emailConsent === null}
                         className={`px-3 py-1 text-sm rounded ${
                           formData.emailConsent === null
                             ? 'bg-gray-600 text-white'
