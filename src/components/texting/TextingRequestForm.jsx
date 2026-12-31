@@ -204,8 +204,9 @@ const TextingRequestForm = ({ token, business, texting, onSent, onCancel, onProo
     }
   };
 
+  const legalName = form.legalName.trim() || "[your legal business name]";
   const filledIn = fillTemplate(texting.template, {
-    legalName: form.legalName.trim() || "[your legal business name]",
+    legalName,
     businessName: form.customerFacingName.trim() || form.legalName.trim() || "[your business name]",
     howTheyAgree: OPT_IN_TYPES.find((o) => o.value === form.optInType)?.phrase || "[how they agree]",
     contactEmail: form.contactEmail.trim() || "[contact email]",
@@ -307,7 +308,7 @@ const TextingRequestForm = ({ token, business, texting, onSent, onCancel, onProo
         </div>
       </Group>
 
-      <FilledInByReputul text={filledIn} />
+      <FilledInByReputul text={filledIn} legalName={legalName} />
 
       <div>
         <div className="flex items-start gap-3 min-h-[44px]">

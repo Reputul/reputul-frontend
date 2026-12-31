@@ -9,13 +9,14 @@ import AdminTextingPage from "./AdminTextingPage";
 vi.mock("axios");
 vi.mock("../context/AuthContext", () => ({ useAuth: () => ({ token: "t" }) }));
 
+const REGISTERED = "This number is used only by Acme LLC, the end business, in a dedicated subaccount of Reputul, LLC (ISV).";
 const request = {
   id: 7, status: "RECEIVED", legalName: "Acme LLC", customerFacingName: "Acme", companyType: "PRIVATE_PROFIT", einLast4: "6789",
   einSaved: true, street: "1 Main St", city: "Denver", state: "CO", postalCode: "80202", website: "https://a.example.com",
   privacyPolicyUrl: "https://a.example.com/p", termsUrl: "https://a.example.com/t", optInType: "VERBAL", contactFirstName: "Ann",
   contactLastName: "Lee", contactEmail: "ann@a.example.com", contactPhone: "+13035550142", version: 3, certifiedByName: "Ann",
   certificationText: "This is accurate", certifiedAt: "2026-12-30T10:00:00Z", submittedAt: "2026-12-30T10:00:00Z",
-  filledIn: { useCases: ["MARKETING", "CUSTOMER_CARE"], monthlyVolume: "100", sampleMessage: "Acme: please review" },
+  filledIn: { useCases: ["MARKETING", "CUSTOMER_CARE"], monthlyVolume: "100", sampleMessage: "Acme: please review", additionalInfo: REGISTERED },
 };
 const detail = (change = {}) => ({
   organizationId: 3, organizationName: "Acme", proofUrl: "https://app.reputul.com/optin/tok", einViews: [], request: { ...request, ...change },
@@ -41,6 +42,10 @@ describe("AdminTextingPage", () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("Acme LLC"));
     fireEvent.click(screen.getByRole("button", { name: "Copy Public link to the picture" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("https://app.reputul.com/optin/tok"));
+    // The exact registration wording, unlike the plain line owners see
+    expect(screen.getByText(REGISTERED)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Copy Additional info" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(REGISTERED));
   });
 
   it("tells anyone else they don't have access", async () => {

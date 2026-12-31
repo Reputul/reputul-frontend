@@ -22,13 +22,20 @@ export const fillTemplate = (template, values) =>
     ])
   );
 
-const FilledInByReputul = ({ text }) => (
+// CHANGED (texting setup): owners read this line in plain words. The exact registration wording stays in what's
+// saved with the request and on the admin page (filledInRows).
+const forOwner = (text, legalName) => ({
+  ...text,
+  additionalInfo: `We register this number only for ${legalName}, through Reputul.`,
+});
+
+const FilledInByReputul = ({ text, legalName }) => (
   <details className="rounded-lg border border-slate-200 bg-slate-50">
     <summary className="min-h-[44px] px-4 flex items-center cursor-pointer text-sm font-medium text-slate-900 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500">
       See what Reputul fills in for you
     </summary>
     <dl className="px-4 pb-4 space-y-3">
-      {filledInRows(text).map(([label, value]) => (
+      {filledInRows(forOwner(text, legalName)).map(([label, value]) => (
         <div key={label}>
           <dt className="text-xs font-medium text-slate-500">{label}</dt>
           <dd className="text-sm text-slate-900 break-words">{value}</dd>

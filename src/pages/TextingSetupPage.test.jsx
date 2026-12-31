@@ -18,9 +18,10 @@ const TEMPLATE = {
   sampleMessage: "{businessName}: please review us",
   optInConfirmation: "{businessName}: signed up",
   helpMessage: "Email {contactEmail} or call {contactPhone}",
-  additionalInfo: "This number is used only by {legalName}, the end business",
+  additionalInfo: "This number is used only by {legalName}, the end business, in a dedicated subaccount of Reputul, LLC (ISV).",
   notificationEmail: "hello@reputul.com",
 };
+const JARGON = /twilio|10dlc|toll-free|subaccount|a2p|\bISV\b|end business/i;
 const base = {
   status: "NOT_STARTED",
   canRequest: true,
@@ -121,7 +122,7 @@ describe("TextingSetupPage", () => {
 
   it("has no texting-company jargon in any status", async () => {
     await show({ status: "IN_REVIEW", request: REQUEST });
-    expect(document.body.textContent).not.toMatch(/twilio|10dlc|toll-free|subaccount|a2p/i);
+    expect(document.body.textContent).not.toMatch(JARGON);
   });
 
   it.each([
@@ -195,7 +196,9 @@ describe("TextingSetupPage", () => {
     expect(await screen.findByAltText("The wording you added")).toHaveAttribute(
       "src", expect.stringMatching(/\/api\/v1\/public\/texting-proofs\/tok123$/)
     );
-    expect(screen.getByText("This number is used only by Acme LLC, the end business")).toBeInTheDocument();
+    // CHANGED (texting setup): plain words for owners; the registration wording is only on the admin page
+    expect(screen.getByText("We register this number only for Acme LLC, through Reputul.")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(JARGON);
     expect(screen.getByText("Email ann@a.example.com or call 303-555-0142")).toBeInTheDocument();
     expect(screen.getByText("Marketing + Customer Care")).toBeInTheDocument();
 
