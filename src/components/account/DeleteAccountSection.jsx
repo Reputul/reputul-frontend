@@ -97,6 +97,13 @@ const DeleteAccountSection = ({ onDeleted }) => {
                     <li>{plural(preview.businesses, 'business')}, with all their reviews, customers, contacts and review requests</li>
                     <li>templates, campaigns, automations and widgets</li>
                     <li>your Google and Facebook connections (Reputul's access is revoked)</li>
+                    {/* ADDED (sms disconnect): the number can't be recovered, so say so before they confirm */}
+                    {preview.textingNumberReleased && (
+                      <li>
+                        <strong>your texting number, which is permanently released.</strong> You can't get it back, even
+                        if you sign up again.
+                      </li>
+                    )}
                     {preview.teammatesRemoved > 0 && (
                       <li><strong>{plural(preview.teammatesRemoved, 'teammate')}' accounts</strong></li>
                     )}

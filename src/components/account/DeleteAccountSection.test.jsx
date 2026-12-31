@@ -40,6 +40,23 @@ describe("DeleteAccountSection", () => {
     );
   });
 
+  // ADDED (sms disconnect)
+  it("warns that the texting number is released for good, only when there is one", async () => {
+    const preview = { scope: "ORGANIZATION", teammatesRemoved: 0, businesses: 1, allowed: true };
+    axios.get.mockResolvedValue({ data: { ...preview, textingNumberReleased: true } });
+    const { unmount } = render(<DeleteAccountSection onDeleted={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: /delete account/i }));
+    expect(await screen.findByText(/your texting number, which is permanently released/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /delete organization permanently/i })).toBeDisabled();
+    unmount();
+
+    axios.get.mockResolvedValue({ data: preview });
+    render(<DeleteAccountSection onDeleted={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: /delete account/i }));
+    expect(await screen.findByText(/1 business,/i)).toBeInTheDocument();
+    expect(screen.queryByText(/texting number/i)).not.toBeInTheDocument();
+  });
+
   it("tells a teammate only their login goes", async () => {
     axios.get.mockResolvedValue({ data: { scope: "USER", teammatesRemoved: 0, businesses: 0, allowed: true } });
     render(<DeleteAccountSection onDeleted={vi.fn()} />);
