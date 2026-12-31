@@ -42,7 +42,7 @@ export const validateSignup = (form, agreedToTerms) => {
   if (form.password.length < MIN_PASSWORD_LENGTH) {
     errors.password = `Use at least ${MIN_PASSWORD_LENGTH} characters for your password.`;
   }
-  if (!agreedToTerms) errors.terms = 'Check the box to agree to the terms and account texts.';
+  if (!agreedToTerms) errors.terms = 'Check the box to agree to the terms.';
   return errors;
 };
 
