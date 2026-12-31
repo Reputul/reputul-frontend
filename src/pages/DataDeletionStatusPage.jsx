@@ -191,7 +191,7 @@ const DataDeletionStatusPage = () => {
           </p>
           <div className="flex gap-4 justify-center">
             <a
-              href="https://reputul.com/privacy-policy"
+              href="https://reputul.com/privacy"
               className="text-sm text-blue-600 hover:text-blue-700 font-medium"
             >
               Privacy Policy

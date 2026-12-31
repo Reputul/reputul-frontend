@@ -1,358 +1,204 @@
-// SmsSignupPage.jsx - Customer-facing SMS opt-in page
-import React, { useState, useEffect } from "react";
+// SmsSignupPage.jsx - Customer-facing SMS opt-in page: /sms-signup/{businessId} (or ?business={id})
+// CHANGED (texting policy): always names a real business, and shows no form without one. It used to fall back to a made-up
+// "ABC Roofing", and sent to an address that needs a login.
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { CheckCircle, Phone, Shield, MessageSquare } from "lucide-react";
-import { API_ENDPOINTS, buildUrl } from '../config/api';
+import { buildUrl } from "../config/api";
+
+const CARD = "bg-white rounded-xl border border-slate-200 shadow-sm p-6 sm:p-8";
+const INPUT =
+  "w-full min-h-[44px] px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#7d2ae8]";
+const BUTTON =
+  "w-full min-h-[44px] bg-[#7d2ae8] text-white px-6 py-3 rounded-lg font-semibold hover:bg-[#6b1fd1] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#7d2ae8] disabled:bg-slate-400 disabled:cursor-not-allowed";
+const LINK = "text-[#7d2ae8] font-medium underline";
+
+/** "(303) 555-0100" and "+1 303-555-0100" become "+13035550100"; null when it isn't a 10-digit US number. */
+const usNumber = (typed) => {
+  const digits = typed.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+  return digits.length === 10 ? `+1${digits}` : null;
+};
+
+const Shell = ({ children }) => (
+  <main className="min-h-screen bg-slate-50 px-4 py-10">
+    <div className="max-w-xl mx-auto">{children}</div>
+  </main>
+);
 
 const SmsSignupPage = () => {
-  const { businessId } = useParams();
+  const params = useParams();
   const [searchParams] = useSearchParams();
+  const linked = params.businessId || searchParams.get("business") || "";
+  const businessId = /^[1-9]\d{0,17}$/.test(linked) ? linked : null;
 
   const [business, setBusiness] = useState(null);
-  const [formData, setFormData] = useState({
-    name: "",
-    phone: "",
-    email: "",
-    agreedToTerms: false,
-    agreedToSms: false,
-    referralSource: searchParams.get("ref") || "",
-  });
-
-  const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const [state, setState] = useState(businessId ? "loading" : "missing"); // loading | ready | missing | failed | sent
+  const [form, setForm] = useState({ name: "", phone: "", email: "", agreedToTerms: false, agreedToSms: false });
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  const [step, setStep] = useState(1); // 1: form, 2: confirmation sent
+  const [reply, setReply] = useState("");
+  const sentHeading = useRef(null);
 
-  // Load business info
-  useEffect(() => {
-    if (businessId) {
-      fetchBusinessInfo();
-    } else {
-      // Set a default business for demo/verification purposes
-      setBusiness({
-        name: "ABC Roofing", // Default for screenshots
-        phone: "1-800-555-0199",
-        email: "support@abcroofing.com",
-      });
+  const load = useCallback(async () => {
+    setBusiness(null);
+    if (!businessId) return setState("missing");
+    setState("loading");
+    try {
+      const response = await fetch(buildUrl(`/api/v1/public/sms/business/${businessId}`));
+      if (response.status === 404) return setState("missing");
+      const data = response.ok ? await response.json() : null;
+      if (!data?.id || !data?.name?.trim()) return setState("failed");
+      setBusiness(data);
+      setState("ready");
+    } catch {
+      setState("failed");
     }
   }, [businessId]);
 
-  const fetchBusinessInfo = async () => {
-    try {
-      const response = await fetch(buildUrl(`/api/v1/public/sms/business/${businessId}`));
-      if (response.ok) {
-        const data = await response.json();
-        setBusiness(data);
-      }
-    } catch (err) {
-      console.error("Failed to load business info:", err);
-    }
-  };
+  useEffect(() => {
+    load();
+  }, [load]);
 
-  const handleSubmit = async (e) => {
+  useEffect(() => {
+    if (state === "sent") sentHeading.current?.focus();
+  }, [state]);
+
+  const change = ({ target: { name, value, type, checked } }) =>
+    setForm((prev) => ({ ...prev, [name]: type === "checkbox" ? checked : value }));
+
+  const submit = async (e) => {
     e.preventDefault();
+    if (!business || sending) return;
+    const phone = usNumber(form.phone);
+    if (!form.name.trim()) return setError("Enter your name.");
+    if (!phone) return setError("Enter a 10-digit US phone number.");
+    if (!form.agreedToSms || !form.agreedToTerms) return setError("Check both boxes to sign up.");
 
-    if (!formData.agreedToTerms || !formData.agreedToSms) {
-      setError("You must agree to the terms and SMS consent to continue.");
-      return;
-    }
-
-    setLoading(true);
+    setSending(true);
     setError("");
-
     try {
-      const response = await fetch(buildUrl('/api/v1/sms-signup'), {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            name: formData.name,
-            phone: formData.phone,
-            businessName: business.name || "ABC Roofing",
-            serviceType: "service",
-            consent: formData.agreedToSms,
-          }),
-        }
-      );
-
-      const data = await response.json();
-
+      const response = await fetch(buildUrl("/api/v1/public/sms/opt-in"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          businessId: business.id,
+          name: form.name.trim(),
+          phone,
+          email: form.email.trim() || null,
+          agreedToTerms: form.agreedToTerms,
+          agreedToSms: form.agreedToSms,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
       if (response.ok && data.success) {
-        setStep(2);
-        setSuccess(true);
+        setReply(data.message || "Check your phone, and reply YES to confirm.");
+        setState("sent");
       } else {
-        setError(data.error || "Failed to sign up for SMS updates");
+        setError(data.error || "We couldn't sign you up. Please try again.");
       }
-    } catch (err) {
-      setError("Network error. Please try again.");
-      console.error("SMS signup error:", err);
+    } catch {
+      setError("We couldn't reach the server. Check your connection and try again.");
     } finally {
-      setLoading(false);
+      setSending(false);
     }
   };
 
-  const handleInputChange = (e) => {
-    const { name, value, type, checked } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: type === "checkbox" ? checked : value,
-    }));
-  };
-
-  if (!business) {
+  if (state === "loading") {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading...</p>
+      <Shell>
+        <p role="status" className="text-center text-slate-600">Loading…</p>
+      </Shell>
+    );
+  }
+
+  if (state === "missing" || state === "failed") {
+    return (
+      <Shell>
+        <div className={CARD}>
+          <h1 className="text-2xl font-bold text-slate-900 mb-3">
+            {state === "missing" ? "This link doesn't name a business" : "We couldn't load this page"}
+          </h1>
+          <p className="text-slate-700">
+            {state === "missing"
+              ? "To sign up for texts, use the link the business gave you, or ask them for a new one."
+              : "Check your connection and try again."}
+          </p>
+          {state === "failed" && (
+            <button type="button" onClick={load} className={`${BUTTON} mt-6`}>Try again</button>
+          )}
         </div>
-      </div>
+      </Shell>
+    );
+  }
+
+  if (state === "sent") {
+    return (
+      <Shell>
+        <div className={CARD}>
+          <h1 ref={sentHeading} tabIndex={-1} className="text-2xl font-bold text-slate-900 mb-3 focus:outline-none">
+            One more step
+          </h1>
+          <p className="text-slate-700">{reply}</p>
+          <p className="text-slate-700 mt-4">
+            {business.name} won't text you until you reply YES.
+            {business.phone ? ` Questions? Call them at ${business.phone}.` : ""}
+          </p>
+        </div>
+      </Shell>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <header className="bg-white shadow-sm border-b border-gray-200">
-        <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <div className="text-center">
-            <h1 className="text-2xl font-bold text-gray-900">
-              {business.name}
-            </h1>
-            <p className="text-gray-600">SMS Updates Signup</p>
+    <Shell>
+      <div className={CARD}>
+        <h1 className="text-2xl font-bold text-slate-900 mb-3">Get texts from {business.name}</h1>
+        <p className="text-slate-700 mb-6">
+          {business.name} will text you review requests and follow-ups about the work they do for you.
+        </p>
+
+        <form onSubmit={submit} noValidate className="space-y-5">
+          <div>
+            <label htmlFor="name" className="block text-sm font-medium text-slate-900 mb-1">Your name</label>
+            <input id="name" name="name" type="text" autoComplete="name" required value={form.name} onChange={change} className={INPUT} />
           </div>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        {step === 1 && (
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-            {/* Hero Section */}
-            <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-8 text-center">
-              <Phone className="w-12 h-12 mx-auto mb-4 opacity-90" />
-              <h2 className="text-2xl font-bold mb-2">
-                Stay Connected with SMS
-              </h2>
-              <p className="text-blue-100">
-                Get important updates about your service directly to your phone
-              </p>
-            </div>
-
-            {/* Benefits */}
-            <div className="p-6 bg-gray-50">
-              <h3 className="font-semibold text-gray-900 mb-4">
-                You'll receive:
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="flex items-center space-x-3">
-                  <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />
-                  <span className="text-sm text-gray-700">
-                    Service reminders
-                  </span>
-                </div>
-                <div className="flex items-center space-x-3">
-                  <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />
-                  <span className="text-sm text-gray-700">Review requests</span>
-                </div>
-                <div className="flex items-center space-x-3">
-                  <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />
-                  <span className="text-sm text-gray-700">
-                    Important updates
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Form */}
-            <form onSubmit={handleSubmit} className="p-8">
-              {error && (
-                <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
-                  <p className="text-red-700 text-sm">{error}</p>
-                </div>
-              )}
-
-              <div className="space-y-6">
-                {/* Name */}
-                <div>
-                  <label
-                    htmlFor="name"
-                    className="block text-sm font-medium text-gray-700 mb-2"
-                  >
-                    Full Name *
-                  </label>
-                  <input
-                    type="text"
-                    id="name"
-                    name="name"
-                    value={formData.name}
-                    onChange={handleInputChange}
-                    required
-                    className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    placeholder="Enter your full name"
-                  />
-                </div>
-
-                {/* Phone */}
-                <div>
-                  <label
-                    htmlFor="phone"
-                    className="block text-sm font-medium text-gray-700 mb-2"
-                  >
-                    Phone Number *
-                  </label>
-                  <input
-                    type="tel"
-                    id="phone"
-                    name="phone"
-                    value={formData.phone}
-                    onChange={handleInputChange}
-                    required
-                    className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    placeholder="(555) 123-4567"
-                  />
-                </div>
-
-                {/* Email (Optional) */}
-                <div>
-                  <label
-                    htmlFor="email"
-                    className="block text-sm font-medium text-gray-700 mb-2"
-                  >
-                    Email Address{" "}
-                    <span className="text-gray-500">(optional)</span>
-                  </label>
-                  <input
-                    type="email"
-                    id="email"
-                    name="email"
-                    value={formData.email}
-                    onChange={handleInputChange}
-                    className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    placeholder="your@email.com"
-                  />
-                </div>
-
-                {/* SMS Consent - REQUIRED FOR TCPA COMPLIANCE */}
-                <div className="space-y-4 bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                  <div className="flex items-start space-x-3">
-                    <input
-                      type="checkbox"
-                      id="agreedToSms"
-                      name="agreedToSms"
-                      checked={formData.agreedToSms}
-                      onChange={handleInputChange}
-                      required
-                      className="mt-1 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                    />
-                    <label
-                      htmlFor="agreedToSms"
-                      className="text-sm text-gray-700"
-                    >
-                      <strong>SMS Consent:</strong> I agree to receive SMS text
-                      messages from {business.name}
-                      at the phone number provided. Message frequency varies.
-                      Message and data rates may apply. I can reply STOP to opt
-                      out at any time.
-                    </label>
-                  </div>
-
-                  <div className="flex items-start space-x-3">
-                    <input
-                      type="checkbox"
-                      id="agreedToTerms"
-                      name="agreedToTerms"
-                      checked={formData.agreedToTerms}
-                      onChange={handleInputChange}
-                      required
-                      className="mt-1 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                    />
-                    <label
-                      htmlFor="agreedToTerms"
-                      className="text-sm text-gray-700"
-                    >
-                      I agree to the{" "}
-                      <a
-                        href="/opt-in-policy"
-                        target="_blank"
-                        className="text-blue-600 hover:underline"
-                      >
-                        Terms of Service and Privacy Policy
-                      </a>
-                    </label>
-                  </div>
-                </div>
-
-                {/* Submit */}
-                <button
-                  type="submit"
-                  disabled={
-                    loading || !formData.agreedToTerms || !formData.agreedToSms
-                  }
-                  className="w-full bg-blue-600 text-white py-3 px-6 rounded-lg font-semibold hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
-                >
-                  {loading ? (
-                    <div className="flex items-center justify-center space-x-2">
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                      <span>Signing Up...</span>
-                    </div>
-                  ) : (
-                    "Sign Up for SMS Updates"
-                  )}
-                </button>
-              </div>
-            </form>
-
-            {/* Footer */}
-            <div className="bg-gray-50 px-8 py-6 text-center">
-              <div className="flex items-center justify-center space-x-6 text-sm text-gray-600">
-                <div className="flex items-center space-x-2">
-                  <Shield className="w-4 h-4" />
-                  <span>Privacy Protected</span>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <MessageSquare className="w-4 h-4" />
-                  <span>Reply STOP anytime</span>
-                </div>
-              </div>
-            </div>
+          <div>
+            <label htmlFor="phone" className="block text-sm font-medium text-slate-900 mb-1">Mobile number</label>
+            <input id="phone" name="phone" type="tel" autoComplete="tel" required value={form.phone} onChange={change} className={INPUT} />
           </div>
-        )}
-
-        {/* Step 2: Confirmation Sent */}
-        {step === 2 && (
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center">
-            <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-6" />
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">
-              Check Your Phone!
-            </h2>
-            <p className="text-gray-600 mb-6">
-              We sent a confirmation text to <strong>{formData.phone}</strong>.
-              <br />
-              <strong>Reply "YES" to confirm your subscription</strong> or
-              "STOP" to cancel.
-            </p>
-
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
-              <p className="text-blue-800 text-sm">
-                <strong>Important:</strong> You must reply "YES" to the
-                confirmation text to start receiving SMS updates. If you don't
-                see the text, check your spam folder or wait a few minutes.
-              </p>
-            </div>
-
-            <div className="text-sm text-gray-500">
-              <p>Having trouble? Contact {business.name} at:</p>
-              {business.phone && (
-                <p className="font-medium">{business.phone}</p>
-              )}
-              {business.email && <p>{business.email}</p>}
-            </div>
+          <div>
+            <label htmlFor="email" className="block text-sm font-medium text-slate-900 mb-1">Email (optional)</label>
+            <input id="email" name="email" type="email" autoComplete="email" value={form.email} onChange={change} className={INPUT} />
           </div>
-        )}
-      </main>
-    </div>
+
+          <div className="flex items-start gap-3">
+            <input id="agreedToSms" name="agreedToSms" type="checkbox" required checked={form.agreedToSms} onChange={change} className="mt-1 h-5 w-5 shrink-0" />
+            <label htmlFor="agreedToSms" className="text-sm text-slate-700">
+              I agree to get texts from {business.name} at this number, including review requests and follow-ups. Message
+              frequency varies. Message and data rates may apply. Reply STOP to opt out, HELP for help. Agreeing isn't a
+              condition of any purchase.
+            </label>
+          </div>
+          <div className="flex items-start gap-3">
+            <input id="agreedToTerms" name="agreedToTerms" type="checkbox" required checked={form.agreedToTerms} onChange={change} className="mt-1 h-5 w-5 shrink-0" />
+            <label htmlFor="agreedToTerms" className="text-sm text-slate-700">
+              I agree to Reputul's{" "}
+              <a href="/terms" target="_blank" rel="noopener noreferrer" className={LINK}>Terms of Service</a> and{" "}
+              <a href="/privacy" target="_blank" rel="noopener noreferrer" className={LINK}>Privacy Policy</a>.
+            </label>
+          </div>
+
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+
+          <button type="submit" disabled={sending || !form.agreedToSms || !form.agreedToTerms} className={BUTTON}>
+            {sending ? "Signing up…" : "Sign up for texts"}
+          </button>
+        </form>
+
+        <p className="mt-6 text-sm text-slate-500">
+          {business.name} uses Reputul to send its texts. Read our{" "}
+          <a href="/opt-in-policy" target="_blank" rel="noopener noreferrer" className={LINK}>communication policy</a>.
+        </p>
+      </div>
+    </Shell>
   );
 };
 

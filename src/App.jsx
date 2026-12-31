@@ -43,7 +43,6 @@ import PricingPage from "./pages/PricingPage";
 import AccountBillingPage from "./pages/AccountBillingPage";
 import CheckoutPages from "./pages/CheckoutPages";
 import SmsSignupPage from "./pages/SmsSignupPage";
-import TwilioProofPage from "./pages/TwilioProofPage";
 import GoogleListingPage from "./pages/GoogleListingPage"; // ADDED (Google listing choice)
 import OAuthCallbackPage from "./pages/OAuthCallbackPage";
 import WidgetsPage from "./pages/WidgetsPage";
@@ -198,7 +197,6 @@ function AppContent() {
           <Route path="/business/:id" element={<BusinessPublicPage />} />
           <Route path="/sms-signup" element={<SmsSignupPage />} />
           <Route path="/sms-signup/:businessId" element={<SmsSignupPage />} />
-          <Route path="/twilio-proof" element={<TwilioProofPage />} />
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/checkout/success" element={<CheckoutPages.Success />} />
           <Route path="/checkout/error" element={<CheckoutPages.Error />} />
