@@ -54,6 +54,8 @@ import SettingsPage from "./pages/SettingsPage";
 import PrivacyPolicyPage from "./pages/PrivacyPolicyPage";
 import TermsOfServicePage from "./pages/TermsOfServicePage";
 import IntegrationsPage from "./pages/IntegrationsPage";
+import TextingSetupPage from "./pages/TextingSetupPage"; // ADDED (texting setup)
+import AdminTextingPage from "./pages/AdminTextingPage"; // ADDED (texting setup)
 import DataDeletionStatusPage from "./pages/DataDeletionStatusPage";
 import DataDeletionInstructionsPage from './pages/DataDeletionInstructionsPage';
 
@@ -87,6 +89,7 @@ function SubdomainRouter({ children }) {
       "/settings",
       "/connect/google", // ADDED (Google listing choice)
       "/account",
+      "/admin", // ADDED (texting setup)
       "/business/settings",
     ];
 
@@ -142,6 +145,7 @@ function AppContent() {
     "/settings",
     "/settings/integrations",
     "/connect/google", // ADDED (Google listing choice)
+    "/admin", // ADDED (texting setup)
     // ADDED (customer pages): pages a business's customers open from a review request
     // shouldn't show Reputul's own marketing menu (it also called the waitlist API on every visit)
     "/feedback-gate",
@@ -368,6 +372,28 @@ function AppContent() {
               <PrivateRoute>
                 <DashboardLayout>
                   <IntegrationsPage />
+                </DashboardLayout>
+              </PrivateRoute>
+            }
+          />
+
+          {/* ADDED (texting setup): the guide and request, and Reputul's own page for requests (the server checks access) */}
+          <Route
+            path="/settings/texting"
+            element={
+              <PrivateRoute>
+                <DashboardLayout>
+                  <TextingSetupPage />
+                </DashboardLayout>
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/admin/texting"
+            element={
+              <PrivateRoute>
+                <DashboardLayout>
+                  <AdminTextingPage />
                 </DashboardLayout>
               </PrivateRoute>
             }

@@ -18,6 +18,7 @@
   ],
   "rewrites": [
     { "source": "/api/:path*", "destination": "https://api.reputul.com/api/:path*" },
+    { "source": "/optin/:token", "destination": "https://api.reputul.com/api/v1/public/texting-proofs/:token" },
     { "source": "/((?!.*\\.).*)", "destination": "/index.html" }
   ]
 }

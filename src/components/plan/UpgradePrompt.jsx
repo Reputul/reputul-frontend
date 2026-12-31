@@ -14,6 +14,7 @@ const TITLES = {
   TRIAL_EXPIRED: "Your free trial has ended",
   SMS_LIMIT_REACHED: "You're out of texts for this period",
   LOCATION_LIMIT_REACHED: "You've reached your location limit",
+  PAID_PLAN_NEEDED: "Texting needs a paid plan", // ADDED (texting setup)
 };
 
 export default function UpgradePrompt({ error, onDismiss, className = "" }) {

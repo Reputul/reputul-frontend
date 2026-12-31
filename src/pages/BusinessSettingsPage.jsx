@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { INDUSTRIES, isListedIndustry } from "../utils/industries"; // ADDED (texting setup)
 import { useAuth } from '../context/AuthContext';
 import { useBusiness } from '../context/BusinessContext'; // ADDED
 import axios from 'axios';
@@ -280,13 +281,15 @@ const BusinessSettingsPage = () => {
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 >
                   <option value="">Select industry</option>
-                  <option value="ROOFING">Roofing</option>
-                  <option value="HVAC">HVAC</option>
-                  <option value="PLUMBING">Plumbing</option>
-                  <option value="ELECTRICAL">Electrical</option>
-                  <option value="LANDSCAPING">Landscaping</option>
-                  <option value="GENERAL_CONTRACTOR">General Contractor</option>
-                  <option value="OTHER">Other</option>
+                  {/* CHANGED (texting setup): the shared list, plus whatever was typed in elsewhere */}
+                  {formData.industry && !isListedIndustry(formData.industry) && (
+                    <option value={formData.industry}>{formData.industry}</option>
+                  )}
+                  {INDUSTRIES.map((i) => (
+                    <option key={i.value} value={i.value}>
+                      {i.label}
+                    </option>
+                  ))}
                 </select>
               </div>
 
