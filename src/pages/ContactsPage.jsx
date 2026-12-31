@@ -62,14 +62,8 @@ const ContactsPage = () => {
   const [availableTags, setAvailableTags] = useState([]);
   
   // Stats state
-  const [contactStats, setContactStats] = useState({
-    total: 0,
-    withPhone: 0,
-    withEmail: 0,
-    smsOptIn: 0,
-    emailOptIn: 0,
-    recentContacts: 0
-  });
+  // CHANGED (contact fixes): uses the names the server sends. null means not loaded, shown as a dash.
+  const [contactStats, setContactStats] = useState(null);
   
   // Load contacts
   const loadContacts = useCallback(async () => {
@@ -277,6 +271,7 @@ const ContactsPage = () => {
     e.preventDefault();
     try {
       await contactsApi.createContact(formData);
+      setError('');
       setSuccess('Contact created successfully!');
       setShowAddModal(false);
       resetForm();
@@ -294,6 +289,7 @@ const ContactsPage = () => {
     
     try {
       await contactsApi.updateContact(selectedContact.id, formData);
+      setError('');
       setSuccess('Contact updated successfully!');
       setShowEditModal(false);
       resetForm();
@@ -339,6 +335,7 @@ const ContactsPage = () => {
   
   // Open edit modal
   const openEditModal = (contact) => {
+    closeMessage();
     setSelectedContact(contact);
     setFormData({
       name: contact.name || '',
@@ -361,6 +358,7 @@ const ContactsPage = () => {
   
   // Open add modal
   const openAddModal = () => {
+    closeMessage();
     resetForm();
     setShowAddModal(true);
   };
@@ -378,7 +376,15 @@ const ContactsPage = () => {
   
   // Handle import success
   const handleImportSuccess = (result) => {
-    setSuccess(`Import completed: ${result.insertedCount} added, ${result.updatedCount} updated, ${result.skippedCount} skipped`);
+    const failed = result.errorCount || 0;
+    const firstError = result.sampleErrors?.[0];
+    // CHANGED (contact fixes): says when rows were left out, and why
+    const message = `Import completed: ${result.insertedCount} added, ${result.updatedCount} updated, ${result.skippedCount} skipped`
+      + (failed ? `, ${failed} couldn't be imported.` : '')
+      + (failed && firstError ? ` Row ${firstError.rowNumber}: ${firstError.error}.` : '');
+    closeMessage();
+    if (failed && !result.insertedCount && !result.updatedCount) setError(message);
+    else setSuccess(message);
     setShowImportModal(false);
     loadContacts();
     loadContactStats();
@@ -566,7 +572,7 @@ const ContactsPage = () => {
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-6 mb-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-6">
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
             <div className="flex items-center">
               <div className="p-2 bg-blue-100 rounded-lg mr-3">
@@ -590,7 +596,7 @@ const ContactsPage = () => {
               </div>
               <div>
                 <p className="text-sm font-medium text-gray-600">With Phone</p>
-                <p className="text-2xl font-bold text-gray-900">{contactStats.withPhone}</p>
+                <p className="text-2xl font-bold text-gray-900">{contactStats?.contactsWithPhone ?? '—'}</p>
               </div>
             </div>
           </div>
@@ -604,7 +610,7 @@ const ContactsPage = () => {
               </div>
               <div>
                 <p className="text-sm font-medium text-gray-600">With Email</p>
-                <p className="text-2xl font-bold text-gray-900">{contactStats.withEmail}</p>
+                <p className="text-2xl font-bold text-gray-900">{contactStats?.contactsWithEmail ?? '—'}</p>
               </div>
             </div>
           </div>
@@ -617,8 +623,8 @@ const ContactsPage = () => {
                 </svg>
               </div>
               <div>
-                <p className="text-sm font-medium text-gray-600">SMS Opt-In</p>
-                <p className="text-2xl font-bold text-gray-900">{contactStats.smsOptIn}</p>
+                <p className="text-sm font-medium text-gray-600">SMS Opt-In (not used for sending)</p>
+                <p className="text-2xl font-bold text-gray-900">{contactStats?.smsOptIn ?? '—'}</p>
               </div>
             </div>
           </div>
@@ -632,7 +638,7 @@ const ContactsPage = () => {
               </div>
               <div>
                 <p className="text-sm font-medium text-gray-600">Email Opt-In</p>
-                <p className="text-2xl font-bold text-gray-900">{contactStats.emailOptIn}</p>
+                <p className="text-2xl font-bold text-gray-900">{contactStats?.emailOptIn ?? '—'}</p>
               </div>
             </div>
           </div>
@@ -645,8 +651,8 @@ const ContactsPage = () => {
                 </svg>
               </div>
               <div>
-                <p className="text-sm font-medium text-gray-600">This Month</p>
-                <p className="text-2xl font-bold text-gray-900">{contactStats.recentContacts}</p>
+                <p className="text-sm font-medium text-gray-600">Added This Month</p>
+                <p className="text-2xl font-bold text-gray-900">{contactStats?.contactsThisMonth ?? '—'}</p>
               </div>
             </div>
           </div>
@@ -1068,6 +1074,7 @@ const ContactsPage = () => {
         formData={formData}
         onFormChange={handleFormChange}
         availableTags={availableTags}
+        error={error}
         isEditing={false}
       />
 
@@ -1079,6 +1086,7 @@ const ContactsPage = () => {
         formData={formData}
         onFormChange={handleFormChange}
         availableTags={availableTags}
+        error={error}
         isEditing={true}
       />
     </div>

@@ -25,6 +25,9 @@ api.interceptors.request.use((config) => {
 // ADDED (session refresh): refresh the access token before it expires and retry once after a 401
 installAuthInterceptors(api);
 
+// ADDED (contact fixes): a list of thousands takes longer than the usual 30 seconds
+const IMPORT_TIMEOUT = 180000;
+
 // Contact API endpoints
 export const contactsApi = {
   // Get all contacts with search/filter/pagination
@@ -70,12 +73,13 @@ export const contactsApi = {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
+      timeout: IMPORT_TIMEOUT,
     });
   },
 
   // CSV Import - Commit step (matches backend /api/v1/contacts/bulk/import/commit)
   commitCsvImport: (commitData) => {
-    return api.post(buildUrl('/api/v1/contacts/bulk/import/commit'), commitData);
+    return api.post(buildUrl('/api/v1/contacts/bulk/import/commit'), commitData, { timeout: IMPORT_TIMEOUT });
   },
 
   // Export contacts to CSV

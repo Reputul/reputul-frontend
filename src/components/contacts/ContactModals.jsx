@@ -177,6 +177,7 @@ export const ContactFormModal = ({
   formData, 
   onFormChange, 
   availableTags,
+  error,
   isEditing = false 
 }) => {
   const [customTag, setCustomTag] = useState('');
@@ -213,21 +214,10 @@ export const ContactFormModal = ({
     });
   };
 
+  // CHANGED (contact fixes): saves the button that was clicked. "No" did nothing until "Yes" had been clicked, and a
+  // second click on "Yes" turned it into a no.
   const handleConsentChange = (consentType, value) => {
-    // Three-state logic: null -> true -> false -> null
-    let newValue = null;
-    if (value) {
-      newValue = formData[consentType] === true ? false : true;
-    }
-    
-    onFormChange({
-      target: {
-        name: consentType,
-        type: 'checkbox',
-        checked: newValue === true,
-        value: newValue
-      }
-    });
+    onFormChange({ target: { name: consentType, type: 'custom', value } });
   };
 
   return (
@@ -250,6 +240,10 @@ export const ContactFormModal = ({
 
         {/* Content */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto">
+            {/* ADDED (contact fixes): the page's own message is hidden behind this dialog */}
+            {error && (
+              <p role="alert" className="mx-6 mt-6 bg-red-50 border border-red-200 rounded-lg p-4 text-red-800">{error}</p>
+            )}
           <div className="p-6 space-y-6">
             {/* Basic Information */}
             <div>
