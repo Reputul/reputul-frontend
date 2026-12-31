@@ -107,7 +107,7 @@ describe("RegisterPage", () => {
     expect(name).toHaveAccessibleDescription("Enter your name.");
     expect(screen.getByLabelText("Mobile phone")).toHaveAccessibleDescription(/Enter your mobile number\./);
     expect(screen.getByRole("checkbox", { name: /i agree/i })).toHaveAccessibleDescription(
-      "Check the box to agree to the terms and account texts."
+      "Check the box to agree to the terms."
     );
   });
 

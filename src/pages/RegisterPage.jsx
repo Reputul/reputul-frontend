@@ -42,7 +42,7 @@ export const validateSignup = (form, agreedToTerms) => {
   if (form.password.length < MIN_PASSWORD_LENGTH) {
     errors.password = `Use at least ${MIN_PASSWORD_LENGTH} characters for your password.`;
   }
-  if (!agreedToTerms) errors.terms = 'Check the box to agree to the terms and account texts.';
+  if (!agreedToTerms) errors.terms = 'Check the box to agree to the terms.';
   return errors;
 };
 
@@ -244,7 +244,8 @@ const RegisterPage = () => {
             </div>
 
             {/* Phone Input */}
-            {/* CHANGED (signup): kept (SMS consent), with one line saying why it's needed */}
+            {/* CHANGED (signup): kept, with one line saying why it's needed */}
+            {/* CHANGED (sms numbers): no texts, so no consent to them here or by the checkbox */}
             <div>
               <label htmlFor="phone" className="block text-sm font-medium text-slate-900 mb-1.5">
                 Mobile phone
@@ -270,7 +271,7 @@ const RegisterPage = () => {
                 </div>
               </div>
               <p id="phone-help" className="mt-1.5 text-xs text-slate-500">
-                For account alerts by text. Reply STOP anytime.
+                So we can reach you about your account.
               </p>
               <FieldError id="phone-error" message={fieldErrors.phone} />
             </div>
@@ -347,7 +348,6 @@ const RegisterPage = () => {
                 </div>
                 <label htmlFor="terms" className="text-xs text-slate-600 leading-relaxed cursor-pointer">
                   I agree to the <a href="#" className="underline decoration-slate-300 underline-offset-2 hover:text-[#6D28D9]">Terms of Service</a> and <a href="#" className="underline decoration-slate-300 underline-offset-2 hover:text-[#6D28D9]">Privacy Policy</a>.
-                  I also consent to receive SMS account alerts and security notifications from Reputul. Message frequency varies. Reply STOP to opt out.
                 </label>
               </div>
               <FieldError id="terms-error" message={fieldErrors.terms} />
