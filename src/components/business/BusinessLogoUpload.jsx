@@ -150,6 +150,7 @@ const BusinessLogoUpload = ({ business, onLogoUpdated }) => {
         />
         
         <button
+          type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={uploading || !business?.id}
           className="flex-1 bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
@@ -159,6 +160,7 @@ const BusinessLogoUpload = ({ business, onLogoUpdated }) => {
 
         {preview && (
           <button
+            type="button"
             onClick={handleDelete}
             disabled={uploading}
             className="px-4 py-2 border border-red-300 text-red-600 rounded-lg font-medium hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
