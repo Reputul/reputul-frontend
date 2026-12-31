@@ -1,25 +1,38 @@
 // src/components/contacts/ImportModal.jsx
 import React, { useState, useRef } from 'react';
-import { contactsApi, handleApiError, parseCSVPreview } from '../../api/Contacts';
+import { contactsApi, handleApiError } from '../../api/Contacts';
 
-// ADDED (contact fixes): the first column that fits each field. Consent comes before email, or "email_consent" would be
-// read as the email address, as it was with the app's own export.
+// ADDED (contact fixes): which column to suggest for each field, best match first. Whole words only, so "Mailing Address"
+// isn't an email and "Customer ID" isn't a name. Consent comes before email, or the app's own "email_consent" would be
+// read as the address.
 const GUESSES = [
-  ['smsConsent', /consent.*(sms|text)|(sms|text).*consent/],
-  ['emailConsent', /consent.*mail|mail.*consent/],
-  ['email', /mail/],
-  ['phone', /phone|tel|mobile|cell/],
-  ['lastJobDate', /job|last.*(date|service)|service.*date/],
-  ['tags', /tag|category/],
-  ['name', /name|customer/],
+  ['smsConsent', [/^(sms|text)s? (consent|opt in)$/]],
+  ['emailConsent', [/^e ?mail (consent|opt in)$/]],
+  ['email', [/^(e ?mail|mail)( address)?$/, /\be ?mail( address)?$/]],
+  ['phone', [/^(phone|mobile|cell|telephone|tel)( (phone|number|no))*$/, /\b(phone|mobile|cell|telephone)( number)?$/]],
+  ['lastJobDate', [/\b(job|service)\b.*\bdate$/, /^date( of)? (last )?(job|service)$/, /^last (job|service)$/, /^date$/]],
+  ['tags', [/^(tags?|labels?|category|categories|groups?)$/]],
+  ['name', [/^((full|customer|client|contact) )?name$/, /^(customer|client|contact)$/, /^first ?name$/, /\bfirst name$/]],
+  ['lastName', [/\blast ?name$/, /^surname$/]],
 ];
+
+const words = (header) => header.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 export const guessMapping = (headers) => {
   const mapping = {};
-  headers.forEach((header, index) => {
-    const guess = GUESSES.find(([, pattern]) => pattern.test(header.toLowerCase()));
-    if (guess && !Object.values(mapping).includes(guess[0])) mapping[index] = guess[0];
+  GUESSES.forEach(([field, patterns]) => {
+    for (const pattern of patterns) {
+      const index = headers.findIndex((header, i) => !mapping[i] && pattern.test(words(header)));
+      if (index >= 0) {
+        mapping[index] = field;
+        return;
+      }
+    }
   });
+  // A last name only goes with a first name, not with a full one
+  const nameColumn = Object.keys(mapping).find((i) => mapping[i] === 'name');
+  const lastColumn = Object.keys(mapping).find((i) => mapping[i] === 'lastName');
+  if (lastColumn && !(nameColumn && /first/.test(words(headers[nameColumn])))) delete mapping[lastColumn];
   return mapping;
 };
 
@@ -38,6 +51,7 @@ const ImportModal = ({ isOpen, onClose, onSuccess }) => {
   // Available field mappings - matches backend expectations
   const availableFields = [
     { key: 'name', label: 'Name', required: true },
+    { key: 'lastName', label: 'Last name (joined to Name)', required: false },
     { key: 'email', label: 'Email', required: false },
     { key: 'phone', label: 'Phone', required: false },
     { key: 'lastJobDate', label: 'Last Job Date', required: false },
@@ -69,24 +83,16 @@ const ImportModal = ({ isOpen, onClose, onSuccess }) => {
       const response = await contactsApi.prepareCsvImport(selectedFile);
       setPrepareResponse(response.data);
 
-      // Step 2: Also parse locally for immediate preview
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const csvText = e.target.result;
-          const previewData = parseCSVPreview(csvText, 5);
-          setPreview(previewData);
-          
-          setMapping(guessMapping(response.data.detectedHeaders || previewData.headers));
-          setStep(2);
-          setProcessing(false);
-        } catch (err) {
-          setError('Error reading CSV file. Please check the format.');
-          setProcessing(false);
-        }
-      };
-      
-      reader.readAsText(selectedFile);
+      // CHANGED (contact fixes): previews what the server read. Reading the file again here only understood commas, so
+      // files split by semicolons or tabs showed as one column.
+      const headers = response.data.detectedHeaders || [];
+      setPreview({
+        headers,
+        rows: (response.data.sampleRows || []).slice(0, 5).map(row => headers.map(header => row[header] || '')),
+      });
+      setMapping(guessMapping(headers));
+      setStep(2);
+      setProcessing(false);
 
     } catch (err) {
       setError(handleApiError(err));

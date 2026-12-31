@@ -77,6 +77,7 @@ describe("ContactsPage: add a contact", () => {
     const yes = within(email.parentElement).getByRole("button", { name: "Yes" });
     fireEvent.click(yes);
     fireEvent.click(yes);
+    expect(yes).toHaveAttribute("aria-pressed", "true");
     submit();
     await waitFor(() => expect(contactsApi.createContact).toHaveBeenCalled());
     expect(contactsApi.createContact.mock.calls[0][0]).toMatchObject({ smsConsent: false, emailConsent: true });
@@ -100,7 +101,7 @@ describe("ContactsPage: import", () => {
   });
   const upload = async (csv, detectedHeaders) => {
     await show();
-    contactsApi.prepareCsvImport.mockResolvedValue({ data: { uploadId: "u-1", detectedHeaders, totalRows: 1 } });
+    contactsApi.prepareCsvImport.mockResolvedValue({ data: { uploadId: "u-1", detectedHeaders, sampleRows: [{ [detectedHeaders[0]]: "Sample" }], totalRows: 1 } });
     fireEvent.click(screen.getAllByRole("button", { name: /Import.*CSV/ })[0]);
     fireEvent.change(screen.getByLabelText("CSV file"), { target: { files: [new File([csv], "c.csv", { type: "text/csv" })] } });
     await screen.findByText("Map CSV Columns to Fields");
@@ -145,6 +146,27 @@ describe("ContactsPage: import", () => {
   it("reads the app's own export, one column for each field", () => {
     expect(guessMapping(["name", "email", "phone", "last_job_date", "tags", "sms_consent", "email_consent", "created_at"]))
       .toEqual({ 0: "name", 1: "email", 2: "phone", 3: "lastJobDate", 4: "tags", 5: "smsConsent", 6: "emailConsent" });
-    expect(guessMapping(["First Name", "Last Name", "Mobile"])).toEqual({ 0: "name", 2: "phone" });
+  });
+
+  it.each([
+    [["First Name", "Last Name", "Mobile"], ["name", "lastName", "phone"]],
+    [["Customer ID", "Customer Name", "Email"], [undefined, "name", "email"]],
+    [["Name", "Mailing Address", "Email Address", "Phone Number"], ["name", undefined, "email", "phone"]],
+    [["Name", "Job Type", "Last Service Date", "Stage"], ["name", undefined, "lastJobDate", undefined]],
+    [["Full Name", "Last Name", "Company Name"], ["name", undefined, undefined]],
+    [["fullName", "lastJobDate", "Customer Email"], ["name", "lastJobDate", "email"]],
+    [["Customer", "Cell", "Category"], ["name", "phone", "tags"]],
+  ])("suggests columns for %j", (headers, fields) => {
+    const mapping = guessMapping(headers);
+    expect(headers.map((_, i) => mapping[i])).toEqual(fields);
+  });
+
+  it("previews what the server read, and says what it couldn't read", async () => {
+    contactsApi.commitCsvImport.mockResolvedValue({ data: { ...done, unreadableCount: 1 } });
+    await upload("Name;Phone\nAna;x\n", ["Name", "Phone"]);
+    expect(screen.getByText("Sample: Sample")).toBeInTheDocument();
+    expect(screen.getByLabelText("Field for Phone")).toHaveValue("phone");
+    go();
+    expect(await screen.findByText(/1 contact saved without a phone or date we couldn't read\./)).toBeInTheDocument();
   });
 });

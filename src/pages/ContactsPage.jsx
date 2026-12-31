@@ -381,7 +381,8 @@ const ContactsPage = () => {
     // CHANGED (contact fixes): says when rows were left out, and why
     const message = `Import completed: ${result.insertedCount} added, ${result.updatedCount} updated, ${result.skippedCount} skipped`
       + (failed ? `, ${failed} couldn't be imported.` : '')
-      + (failed && firstError ? ` Row ${firstError.rowNumber}: ${firstError.error}.` : '');
+      + (failed && firstError ? ` Row ${firstError.rowNumber}: ${firstError.error}.` : '')
+      + (result.unreadableCount ? ` ${countContacts(result.unreadableCount)} saved without a phone or date we couldn't read.` : '');
     closeMessage();
     if (failed && !result.insertedCount && !result.updatedCount) setError(message);
     else setSuccess(message);
